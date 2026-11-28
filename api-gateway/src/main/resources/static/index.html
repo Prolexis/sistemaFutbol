@@ -3,62 +3,43 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Liga Fútbol — Panel de Gestión y Resultados</title>
-  <meta name="description" content="Sistema de gestión de campeonatos de fútbol: tabla de posiciones, encuentros, clubes y estadísticas deportivas.">
+  <title>Liga Fútbol — Plataforma Oficial de Gestión y Resultados</title>
+  <meta name="description" content="Plataforma deportiva moderna para tabla de posiciones, calendario de encuentros, gestión de clubes y estadísticas en tiempo real.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚽</text></svg>">
 
-  <!-- Bootstrap 5 CSS & Icons -->
+  <!-- Bootstrap 5 (solo estructura modal/tabs/offcanvas/toasts) + Icons -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
 
-  <!-- Google Fonts -->
+  <!-- Tipografía deportiva limpia -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-  <!-- Tailwind CSS CDN (utilidades de layout responsive) -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: ['attribute', '[data-theme="dark"]'],
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif']
-          }
-        }
-      }
-    };
-  </script>
-
-  <!-- Design System propio (Light/Dark WCAG AA, Responsive, Accesibilidad) -->
-  <link rel="stylesheet" href="styles.css?v=9">
+  <!-- Sistema de diseño propio sin Tailwind CDN -->
+  <link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 
-  <!-- Enlace de salto para navegación con teclado -->
   <a href="#contenidoPrincipal" class="skip-link">Saltar al contenido principal</a>
 
   <!-- ================================================================
-       CABECERA Y NAVEGACIÓN PRINCIPAL
+       CABECERA Y NAVEGACIÓN UNIFICADA
   ================================================================ -->
   <header class="site-header" id="siteHeader">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between gap-3 h-16">
-
-        <!-- Marca -->
-        <div class="flex items-center gap-2.5 min-w-0">
+    <div class="app-container">
+      <div class="header-bar">
+        <div class="brand-wrap">
           <div class="brand-mark" aria-hidden="true">
             <i class="bi bi-trophy-fill"></i>
           </div>
-          <div class="flex items-center gap-2 min-w-0">
+          <div class="d-flex align-items-center gap-2" style="min-width:0;">
             <h1 class="brand-title truncate">Liga Fútbol</h1>
-            <span class="season-chip hidden sm:inline-flex">Torneo 2026</span>
+            <span class="season-chip d-none d-sm-inline-flex">Torneo 2026</span>
           </div>
         </div>
 
-        <!-- Navegación Escritorio / Tablet (>= 768px) -->
-        <nav class="hidden md:block" aria-label="Secciones principales">
+        <nav class="nav-desktop" aria-label="Navegación principal">
           <ul class="nav nav-tabs-segmented" id="mainTabs" role="tablist">
             <li class="nav-item" role="presentation">
               <button class="nav-link active" id="tab-tabla-btn"
@@ -95,61 +76,50 @@
           </ul>
         </nav>
 
-        <!-- Acciones Globales -->
-        <div class="flex items-center gap-2 flex-shrink-0">
-          <button id="btnRefrescarTodo"
-                  type="button"
-                  class="btn-secondary-app btn-compact"
-                  title="Actualizar información del torneo"
-                  aria-label="Actualizar información del torneo">
-            <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-            <span class="hidden sm:inline">Actualizar</span>
+        <div class="header-actions">
+          <span class="sync-pill" id="estadoSincronizacion" aria-live="polite">
+            <span class="sync-dot" aria-hidden="true"></span>
+            <span id="textoUltimaActualizacion">En línea</span>
+          </span>
+
+          <button id="btnRefrescarTodo" type="button" class="btn-app btn-app-secondary btn-app-sm"
+                  title="Actualizar datos del torneo" aria-label="Actualizar datos del torneo">
+            <i class="bi bi-arrow-repeat" id="iconRefrescarGlobal" aria-hidden="true"></i>
+            <span class="btn-label-desktop">Actualizar</span>
           </button>
 
-          <button id="btnToggleDarkMode"
-                  type="button"
-                  class="btn-icon-app"
-                  title="Cambiar entre modo claro y oscuro"
-                  aria-label="Cambiar entre modo claro y oscuro"
-                  aria-pressed="false">
+          <button id="btnToggleDarkMode" type="button" class="btn-app btn-app-icon"
+                  title="Cambiar entre modo claro y oscuro" aria-label="Cambiar entre modo claro y oscuro" aria-pressed="false">
             <i class="bi bi-moon-stars-fill" id="iconDarkMode" aria-hidden="true"></i>
           </button>
         </div>
       </div>
 
-      <!-- Navegación Móvil (< 768px) sincronizada con escritorio -->
-      <nav class="md:hidden mobile-nav-wrap" aria-label="Secciones principales móvil">
-        <ul class="nav nav-tabs-segmented mobile-full" id="mainTabsMobile" role="tablist">
+      <!-- Navegación móvil sincronizada -->
+      <nav class="nav-mobile" aria-label="Navegación principal móvil">
+        <ul class="nav nav-tabs-segmented mobile-grid" id="mainTabsMobile" role="tablist">
           <li class="nav-item" role="presentation">
-            <button class="nav-link active" id="tab-tabla-mobile-btn"
-                    data-tab-target="#tab-tabla" type="button" role="tab"
-                    aria-controls="tab-tabla" aria-selected="true">
-              <i class="bi bi-list-ol" aria-hidden="true"></i>
-              <span>Posiciones</span>
+            <button class="nav-link active" id="tab-tabla-mobile-btn" data-tab-target="#tab-tabla"
+                    type="button" role="tab" aria-controls="tab-tabla" aria-selected="true">
+              <i class="bi bi-list-ol" aria-hidden="true"></i><span>Posiciones</span>
             </button>
           </li>
           <li class="nav-item" role="presentation">
-            <button class="nav-link" id="tab-encuentros-mobile-btn"
-                    data-tab-target="#tab-encuentros" type="button" role="tab"
-                    aria-controls="tab-encuentros" aria-selected="false">
-              <i class="bi bi-calendar3" aria-hidden="true"></i>
-              <span>Encuentros</span>
+            <button class="nav-link" id="tab-encuentros-mobile-btn" data-tab-target="#tab-encuentros"
+                    type="button" role="tab" aria-controls="tab-encuentros" aria-selected="false">
+              <i class="bi bi-calendar3" aria-hidden="true"></i><span>Encuentros</span>
             </button>
           </li>
           <li class="nav-item" role="presentation">
-            <button class="nav-link" id="tab-equipos-mobile-btn"
-                    data-tab-target="#tab-equipos" type="button" role="tab"
-                    aria-controls="tab-equipos" aria-selected="false">
-              <i class="bi bi-shield" aria-hidden="true"></i>
-              <span>Equipos</span>
+            <button class="nav-link" id="tab-equipos-mobile-btn" data-tab-target="#tab-equipos"
+                    type="button" role="tab" aria-controls="tab-equipos" aria-selected="false">
+              <i class="bi bi-shield" aria-hidden="true"></i><span>Equipos</span>
             </button>
           </li>
           <li class="nav-item" role="presentation">
-            <button class="nav-link" id="tab-dashboard-mobile-btn"
-                    data-tab-target="#tab-dashboard" type="button" role="tab"
-                    aria-controls="tab-dashboard" aria-selected="false">
-              <i class="bi bi-bar-chart-line" aria-hidden="true"></i>
-              <span>Estadísticas</span>
+            <button class="nav-link" id="tab-dashboard-mobile-btn" data-tab-target="#tab-dashboard"
+                    type="button" role="tab" aria-controls="tab-dashboard" aria-selected="false">
+              <i class="bi bi-bar-chart-line" aria-hidden="true"></i><span>Estadísticas</span>
             </button>
           </li>
         </ul>
@@ -157,387 +127,478 @@
     </div>
   </header>
 
-  <!-- Indicador de Carga Global -->
-  <div id="loadingIndicator"
-       role="status"
-       aria-live="polite"
-       aria-hidden="true"
-       class="fixed inset-0 z-50 flex flex-col items-center justify-center gap-2.5 transition-opacity duration-150 opacity-0 pointer-events-none">
-    <div class="w-9 h-9 border-2 rounded-full animate-spin"
-         style="border-color: var(--brand-primary); border-top-color: transparent;"></div>
-    <span id="loadingMessage" class="text-sm font-semibold px-3.5 py-1.5 rounded-lg"
-          style="background: var(--surface-1); color: var(--text-main); border: 1px solid var(--border-subtle); box-shadow: var(--shadow-sm);">
-      Cargando información...
-    </span>
-  </div>
-
   <!-- ================================================================
        CONTENIDO PRINCIPAL
   ================================================================ -->
-  <main id="contenidoPrincipal" class="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-7" tabindex="-1">
-    <div class="tab-content" id="mainTabsContent">
+  <main id="contenidoPrincipal" class="main-content" tabindex="-1">
+    <div class="app-container">
+      <div class="tab-content" id="mainTabsContent">
 
-      <!-- ============================================================
-           MÓDULO 1: TABLA DE POSICIONES
-      ============================================================ -->
-      <section class="tab-pane fade show active" id="tab-tabla" role="tabpanel" aria-labelledby="tab-tabla-btn">
+        <!-- ============================================================
+             MÓDULO 1: TABLA DE POSICIONES + HERO BENTO
+        ============================================================ -->
+        <section class="tab-pane fade show active" id="tab-tabla" role="tabpanel" aria-labelledby="tab-tabla-btn">
 
-        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
-          <div>
-            <h2 class="section-heading">Tabla de Posiciones</h2>
-            <p class="section-subtitle">
-              Clasificación oficial del campeonato &bull; Victoria: 3 pts, Empate: 1 pto, Derrota: 0 pts
-            </p>
-          </div>
-          <div class="flex items-center gap-2 flex-wrap no-print">
-            <button type="button" class="btn-primary-app btn-compact btnAccesoRapidoPartido">
-              <i class="bi bi-plus-lg" aria-hidden="true"></i>
-              <span>Registrar Partido</span>
-            </button>
-            <div class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Exportar tabla de posiciones">
-              <button id="btnExportarPosicionesCSV" type="button" class="btn-secondary-app btn-compact">
-                <i class="bi bi-filetype-csv" aria-hidden="true"></i>
-                <span>CSV</span>
-              </button>
-              <button id="btnExportarPosicionesExcel" type="button" class="btn-secondary-app btn-compact">
-                <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>
-                <span>Excel</span>
-              </button>
-              <button id="btnExportarPosicionesPDF" type="button" class="btn-secondary-app btn-compact">
-                <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
-                <span>PDF</span>
-              </button>
-            </div>
-          </div>
-        </div>
+          <!-- Franja Bento de contexto deportivo real -->
+          <div class="hero-bento-grid no-print" id="heroBentoTorneo">
+            <article class="hero-card hero-card-leader" id="heroCardLider" role="button" tabindex="0"
+                     aria-label="Ver ficha del club líder actual">
+              <div class="hero-eyebrow" style="color: var(--hero-leader-muted);">
+                <span><i class="bi bi-award-fill me-1" aria-hidden="true"></i>Líder del torneo</span>
+                <span>Ver ficha &rarr;</span>
+              </div>
+              <div class="d-flex align-items-center gap-3" style="min-width:0;">
+                <div id="heroLiderEscudo"></div>
+                <div style="min-width:0;">
+                  <div class="fw-bold fs-5 truncate" id="heroLiderNombre">Cargando...</div>
+                  <div class="small tabular-nums" style="color: var(--hero-leader-muted);" id="heroLiderMeta">--</div>
+                </div>
+              </div>
+            </article>
 
-        <!-- Banner de error con reintento (oculto salvo error) -->
-        <div id="errorTablaBanner" class="status-banner status-banner-error hidden" role="alert">
-          <div class="flex items-center gap-2">
-            <i class="bi bi-wifi-off text-base" aria-hidden="true"></i>
-            <span id="errorTablaTexto">No pudimos cargar la tabla de posiciones.</span>
-          </div>
-          <button type="button" class="btn-secondary-app btn-compact" id="btnReintentarTabla">
-            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar
-          </button>
-        </div>
+            <article class="hero-card app-card">
+              <div class="hero-eyebrow" style="color: var(--text-muted);">
+                <span><i class="bi bi-clock-history me-1" aria-hidden="true"></i>Último resultado</span>
+                <span id="heroUltimoFecha">--</span>
+              </div>
+              <div id="heroUltimoResultado" class="d-flex align-items-center justify-content-between gap-2">
+                <span class="small" style="color: var(--text-muted);">Sin encuentros aún</span>
+              </div>
+            </article>
 
-        <!-- Tabla Principal -->
-        <div class="app-card overflow-hidden mb-4">
-          <div class="overflow-x-auto">
-            <table class="scoreboard-table" aria-label="Tabla de posiciones del torneo">
-              <thead>
-                <tr>
-                  <th scope="col" class="text-center w-11"><abbr title="Posición">#</abbr></th>
-                  <th scope="col">Club</th>
-                  <th scope="col" class="hidden md:table-cell">Ciudad</th>
-                  <th scope="col" class="text-center w-11"><abbr title="Partidos Jugados">PJ</abbr></th>
-                  <th scope="col" class="text-center w-11 hidden sm:table-cell"><abbr title="Partidos Ganados">PG</abbr></th>
-                  <th scope="col" class="text-center w-11 hidden sm:table-cell"><abbr title="Partidos Empatados">PE</abbr></th>
-                  <th scope="col" class="text-center w-11 hidden sm:table-cell"><abbr title="Partidos Perdidos">PP</abbr></th>
-                  <th scope="col" class="text-center w-11 hidden lg:table-cell"><abbr title="Goles a Favor">GF</abbr></th>
-                  <th scope="col" class="text-center w-11 hidden lg:table-cell"><abbr title="Goles en Contra">GC</abbr></th>
-                  <th scope="col" class="text-center w-12"><abbr title="Diferencia de Goles">DG</abbr></th>
-                  <th scope="col" class="text-center w-14"><abbr title="Puntos">PTS</abbr></th>
-                </tr>
-              </thead>
-              <tbody id="tablaPosicionesBody">
-                <!-- Contenido dinámico -->
-              </tbody>
-            </table>
+            <article class="hero-card app-card">
+              <div class="hero-eyebrow" style="color: var(--text-muted);">
+                <span><i class="bi bi-activity me-1" aria-hidden="true"></i>Pulso del campeonato</span>
+                <span id="heroPulsoPromedio" class="tabular-nums">--</span>
+              </div>
+              <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                <div class="tabular-nums">
+                  <span class="fw-bold fs-4" style="color: var(--text-main);" id="heroPulsoPartidos">0</span>
+                  <span class="small ms-1 me-3" style="color: var(--text-muted);" id="heroPulsoPartidosLbl">partidos</span>
+                  <span class="fw-bold fs-4" style="color: var(--brand-emerald);" id="heroPulsoGoles">0</span>
+                  <span class="small ms-1" style="color: var(--text-muted);" id="heroPulsoGolesLbl">goles</span>
+                </div>
+                <button type="button" class="btn-app btn-app-primary btn-app-sm btnAccesoRapidoPartido">
+                  <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                  <span>Registrar Partido</span>
+                </button>
+              </div>
+            </article>
           </div>
 
-          <!-- Glosario de abreviaturas siempre comprensible -->
-          <div class="glossary-bar" aria-label="Leyenda de columnas y puestos">
-            <span class="inline-flex items-center gap-1.5 font-semibold" style="color: var(--text-secondary);">
-              <span class="w-2.5 h-2.5 rounded-full" style="background: var(--podium-gold-border);"></span> 1° Campeón
-            </span>
-            <span class="inline-flex items-center gap-1.5 font-semibold" style="color: var(--text-secondary);">
-              <span class="w-2.5 h-2.5 rounded-full" style="background: var(--podium-silver-border);"></span> 2° Subcampeón
-            </span>
-            <span class="inline-flex items-center gap-1.5 font-semibold" style="color: var(--text-secondary);">
-              <span class="w-2.5 h-2.5 rounded-full" style="background: var(--podium-bronze-border);"></span> 3° Tercer puesto
-            </span>
-            <span class="sm:ms-auto">
-              <strong>PJ</strong> Jugados &bull; <strong>PG</strong> Ganados &bull; <strong>PE</strong> Empatados &bull; <strong>PP</strong> Perdidos &bull; <strong>GF/GC</strong> Goles &bull; <strong>DG</strong> Diferencia &bull; <strong>PTS</strong> Puntos
-            </span>
-          </div>
-        </div>
-
-        <p class="text-xs mb-0" style="color: var(--text-muted);">
-          Criterio de desempate oficial: Puntos &rarr; Diferencia de goles (DG) &rarr; Goles a favor (GF) &rarr; Orden alfabético. Los partidos programados o suspendidos no suman puntos.
-        </p>
-
-      </section>
-
-      <!-- ============================================================
-           MÓDULO 2: ENCUENTROS Y RESULTADOS
-      ============================================================ -->
-      <section class="tab-pane fade" id="tab-encuentros" role="tabpanel" aria-labelledby="tab-encuentros-btn">
-
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
-          <div>
-            <h2 class="section-heading">Encuentros y Resultados</h2>
-            <p class="section-subtitle">
-              Registra partidos, consulta el calendario y filtra por club o fecha
-            </p>
-          </div>
-          <button id="btnAbrirModalEncuentro" type="button" class="btn-primary-app">
-            <i class="bi bi-plus-lg" aria-hidden="true"></i>
-            <span>Registrar Partido</span>
-          </button>
-        </div>
-
-        <!-- Banner de error encuentros -->
-        <div id="errorEncuentrosBanner" class="status-banner status-banner-error hidden" role="alert">
-          <div class="flex items-center gap-2">
-            <i class="bi bi-wifi-off text-base" aria-hidden="true"></i>
-            <span id="errorEncuentrosTexto">No pudimos cargar los encuentros.</span>
-          </div>
-          <button type="button" class="btn-secondary-app btn-compact" id="btnReintentarEncuentros">
-            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar
-          </button>
-        </div>
-
-        <!-- Barra de filtros accesible -->
-        <div id="filtrosEncuentrosBar" class="filter-bar mb-5">
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-            <div class="lg:col-span-4">
-              <label for="filtroEquipoEncuentro" class="field-label">Club participante</label>
-              <select id="filtroEquipoEncuentro" class="form-select">
-                <option value="">Todos los clubes</option>
-              </select>
-            </div>
-            <div class="lg:col-span-3">
-              <label for="filtroFechaInicio" class="field-label">Desde la fecha</label>
-              <input type="date" id="filtroFechaInicio" class="form-control">
-            </div>
-            <div class="lg:col-span-3">
-              <label for="filtroFechaFin" class="field-label">Hasta la fecha</label>
-              <input type="date" id="filtroFechaFin" class="form-control">
-            </div>
-            <div class="lg:col-span-2 flex gap-2">
-              <button id="btnFiltrarEncuentrosFecha" type="button" class="btn-primary-app flex-1">
-                <i class="bi bi-funnel" aria-hidden="true"></i>
-                <span>Filtrar</span>
-              </button>
-              <button id="btnLimpiarFiltroEncuentros" type="button" class="btn-secondary-app" title="Limpiar filtros" aria-label="Limpiar filtros">
-                <i class="bi bi-x-lg" aria-hidden="true"></i>
-              </button>
-            </div>
-          </div>
-          <p id="resumenFiltroEncuentros" class="text-xs mt-2.5 mb-0 hidden" style="color: var(--text-muted);" aria-live="polite"></p>
-        </div>
-
-        <!-- Lista de encuentros -->
-        <div id="listaEncuentrosContainer" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <!-- Contenido dinámico -->
-        </div>
-
-        <!-- Estado vacío -->
-        <div id="sinEncuentrosMsg" class="hidden empty-state">
-          <i class="bi bi-calendar-x text-4xl block mb-2" style="color: var(--text-muted);" aria-hidden="true"></i>
-          <h3 class="text-base font-bold mb-1" style="color: var(--text-main);" id="sinEncuentrosTitulo">No hay partidos registrados</h3>
-          <p class="text-sm mb-4" style="color: var(--text-muted);" id="sinEncuentrosDesc">
-            Registra el primer encuentro del campeonato para actualizar automáticamente la tabla de posiciones.
-          </p>
-          <button type="button" class="btnRegistrarPrimerEncuentro btn-primary-app">
-            <i class="bi bi-plus-lg" aria-hidden="true"></i> Registrar Partido
-          </button>
-        </div>
-
-      </section>
-
-      <!-- ============================================================
-           MÓDULO 3: GESTIÓN DE EQUIPOS
-      ============================================================ -->
-      <section class="tab-pane fade" id="tab-equipos" role="tabpanel" aria-labelledby="tab-equipos-btn">
-
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
-          <div>
-            <h2 class="section-heading">Equipos Inscritos</h2>
-            <p class="section-subtitle">
-              Administra los clubes participantes, su ciudad y estadio principal
-            </p>
-          </div>
-          <button id="btnAbrirModalEquipo" type="button" class="btn-primary-app">
-            <i class="bi bi-plus-lg" aria-hidden="true"></i>
-            <span>Agregar Equipo</span>
-          </button>
-        </div>
-
-        <!-- Banner de error equipos -->
-        <div id="errorEquiposBanner" class="status-banner status-banner-error hidden" role="alert">
-          <div class="flex items-center gap-2">
-            <i class="bi bi-wifi-off text-base" aria-hidden="true"></i>
-            <span id="errorEquiposTexto">No pudimos cargar los equipos.</span>
-          </div>
-          <button type="button" class="btn-secondary-app btn-compact" id="btnReintentarEquipos">
-            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar
-          </button>
-        </div>
-
-        <!-- Búsqueda accesible -->
-        <div id="busquedaEquiposBar" class="mb-5">
-          <label for="inputBuscarEquipo" class="field-label">Buscar club</label>
-          <div class="relative max-w-md">
-            <i class="bi bi-search absolute left-3 top-1/2 -translate-y-1/2 text-sm pointer-events-none"
-               style="color: var(--text-muted);" aria-hidden="true"></i>
-            <input type="search" id="inputBuscarEquipo"
-                   placeholder="Escribe el nombre del club o su ciudad..."
-                   class="form-control"
-                   style="padding-left: 2.35rem !important;">
-          </div>
-        </div>
-
-        <!-- Grilla de clubes -->
-        <div id="listaEquiposContainer" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <!-- Contenido dinámico -->
-        </div>
-
-        <!-- Estado vacío -->
-        <div id="sinEquiposMsg" class="hidden empty-state">
-          <i class="bi bi-shield text-4xl block mb-2" style="color: var(--text-muted);" aria-hidden="true"></i>
-          <h3 class="text-base font-bold mb-1" style="color: var(--text-main);" id="sinEquiposTitulo">No hay equipos registrados</h3>
-          <p class="text-sm mb-4" style="color: var(--text-muted);" id="sinEquiposDesc">
-            Agrega al menos dos clubes para comenzar a registrar encuentros.
-          </p>
-          <button type="button" class="btnCrearPrimerEquipo btn-primary-app">
-            <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar Equipo
-          </button>
-        </div>
-
-      </section>
-
-      <!-- ============================================================
-           MÓDULO 4: DASHBOARD DE ESTADÍSTICAS
-      ============================================================ -->
-      <section class="tab-pane fade" id="tab-dashboard" role="tabpanel" aria-labelledby="tab-dashboard-btn">
-        <div id="seccion-dashboard">
-
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+          <div class="section-header">
             <div>
-              <h2 class="section-heading">Estadísticas del Torneo</h2>
+              <h2 class="section-heading">Tabla de Posiciones</h2>
               <p class="section-subtitle">
-                Indicadores clave de rendimiento ofensivo, defensivo y racha reciente
+                Haz clic en cualquier club para ver su ficha detallada &bull; Victoria: 3 pts, Empate: 1 pto
               </p>
             </div>
-            <button id="btnRefrescarDashboard" type="button" class="btn-secondary-app btn-compact">
-              <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-              <span>Actualizar estadísticas</span>
-            </button>
+            <div class="actions-row no-print" role="group" aria-label="Exportar tabla de posiciones">
+              <button id="btnExportarPosicionesCSV" type="button" class="btn-app btn-app-secondary btn-app-sm">
+                <i class="bi bi-filetype-csv" aria-hidden="true"></i><span>CSV</span>
+              </button>
+              <button id="btnExportarPosicionesExcel" type="button" class="btn-app btn-app-secondary btn-app-sm">
+                <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i><span>Excel</span>
+              </button>
+              <button id="btnExportarPosicionesPDF" type="button" class="btn-app btn-app-secondary btn-app-sm">
+                <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i><span>PDF</span>
+              </button>
+            </div>
           </div>
 
-          <!-- Banner de error dashboard -->
-          <div id="errorDashboardBanner" class="status-banner status-banner-error hidden" role="alert">
-            <div class="flex items-center gap-2">
-              <i class="bi bi-wifi-off text-base" aria-hidden="true"></i>
-              <span id="errorDashboardTexto">No pudimos cargar las estadísticas del torneo.</span>
+          <div id="errorTablaBanner" class="status-banner status-banner-error hidden" role="alert">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-wifi-off" aria-hidden="true"></i>
+              <span id="errorTablaTexto">No pudimos cargar la tabla de posiciones.</span>
             </div>
-            <button type="button" class="btn-secondary-app btn-compact" id="btnReintentarDashboard">
+            <button type="button" class="btn-app btn-app-secondary btn-app-sm" id="btnReintentarTabla">
               <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar
             </button>
           </div>
 
-          <!-- 5 Indicadores Clave (sin redundancia) -->
-          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5 mb-6">
-            <article class="stat-card">
-              <span class="stat-label">Partidos jugados</span>
-              <div class="stat-value tabular-nums" id="statTotalPartidos">0</div>
-              <p class="stat-foot mb-0">Encuentros computados</p>
-            </article>
-
-            <article class="stat-card">
-              <span class="stat-label">Goles totales</span>
-              <div class="stat-value tabular-nums" id="statTotalGoles">0</div>
-              <p class="stat-foot mb-0">Anotados en el torneo</p>
-            </article>
-
-            <article class="stat-card">
-              <span class="stat-label">Promedio de gol</span>
-              <div class="stat-value tabular-nums" id="statPromedioGoles">0.00</div>
-              <p class="stat-foot mb-0">Goles por partido</p>
-            </article>
-
-            <article class="stat-card">
-              <span class="stat-label">Más goleador</span>
-              <div class="stat-value-team truncate" id="statEquipoGoleador" title="">--</div>
-              <p class="stat-foot mb-0 font-semibold" style="color: var(--success-text);" id="statGolesLider">0 goles a favor</p>
-            </article>
-
-            <article class="stat-card col-span-2 md:col-span-1">
-              <span class="stat-label">Mejor defensa</span>
-              <div class="stat-value-team truncate" id="statMejorDefensa" title="">--</div>
-              <p class="stat-foot mb-0 font-semibold" style="color: var(--brand-accent);" id="statGolesDefensa">0 goles recibidos</p>
-            </article>
-          </div>
-
-          <!-- Gráfico Comparativo (responde: ¿qué clubes atacan y defienden mejor?) -->
-          <div class="app-card p-4 sm:p-5 mb-6">
-            <div class="mb-4">
-              <h3 class="text-base font-bold mb-0.5" style="color: var(--text-main);">
-                Comparativa de Goles por Club
-              </h3>
-              <p class="text-xs sm:text-sm mb-0" style="color: var(--text-muted);">
-                Goles a favor frente a goles recibidos en el campeonato actual
-              </p>
+          <div class="app-card overflow-hidden mb-3">
+            <div class="table-wrap">
+              <table class="scoreboard-table" aria-label="Tabla de posiciones del torneo">
+                <thead>
+                  <tr>
+                    <th scope="col" class="text-center" style="width: 48px;"><abbr title="Posición">#</abbr></th>
+                    <th scope="col">Club</th>
+                    <th scope="col" class="text-center" style="width: 52px;"><abbr title="Partidos Jugados">PJ</abbr></th>
+                    <th scope="col" class="text-center col-hide-sm" style="width: 52px;"><abbr title="Partidos Ganados">PG</abbr></th>
+                    <th scope="col" class="text-center col-hide-sm" style="width: 52px;"><abbr title="Partidos Empatados">PE</abbr></th>
+                    <th scope="col" class="text-center col-hide-sm" style="width: 52px;"><abbr title="Partidos Perdidos">PP</abbr></th>
+                    <th scope="col" class="text-center col-hide-lg" style="width: 52px;"><abbr title="Goles a Favor">GF</abbr></th>
+                    <th scope="col" class="text-center col-hide-lg" style="width: 52px;"><abbr title="Goles en Contra">GC</abbr></th>
+                    <th scope="col" class="text-center" style="width: 56px;"><abbr title="Diferencia de Goles">DG</abbr></th>
+                    <th scope="col" class="text-center" style="width: 68px;"><abbr title="Puntos">PTS</abbr></th>
+                    <th scope="col" class="text-center col-hide-xl" style="width: 148px;">Últimos 5</th>
+                  </tr>
+                </thead>
+                <tbody id="tablaPosicionesBody">
+                  <!-- Skeleton inicial / filas dinámicas -->
+                </tbody>
+              </table>
             </div>
-            <div id="graficoVacioMsg" class="hidden py-10 text-center text-sm" style="color: var(--text-muted);">
-              Aún no hay datos suficientes para mostrar el gráfico comparativo.
-            </div>
-            <div id="graficoContainer" class="relative w-full h-[280px] sm:h-[330px]">
-              <canvas id="graficoGolesFavorCanvas" role="img" aria-label="Gráfico de barras comparando goles a favor y goles en contra por club"></canvas>
-            </div>
-          </div>
 
-          <!-- Rendimiento y Racha Reciente -->
-          <div class="app-card p-4 sm:p-5">
-            <div class="mb-4 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-                 style="border-bottom: 1px solid var(--border-subtle);">
+            <div class="glossary-bar">
+              <div class="d-flex align-items-center gap-3 flex-wrap">
+                <span class="d-inline-flex align-items-center gap-1 fw-semibold" style="color: var(--text-secondary);">
+                  <span style="width:9px;height:9px;border-radius:99px;background:var(--podium-gold-border);display:inline-block;"></span> 1° Campeón
+                </span>
+                <span class="d-inline-flex align-items-center gap-1 fw-semibold" style="color: var(--text-secondary);">
+                  <span style="width:9px;height:9px;border-radius:99px;background:var(--podium-silver-border);display:inline-block;"></span> 2° Subcampeón
+                </span>
+                <span class="d-inline-flex align-items-center gap-1 fw-semibold" style="color: var(--text-secondary);">
+                  <span style="width:9px;height:9px;border-radius:99px;background:var(--podium-bronze-border);display:inline-block;"></span> 3° Tercer puesto
+                </span>
+              </div>
               <div>
-                <h3 class="text-base font-bold mb-0.5" style="color: var(--text-main);">
-                  Rendimiento Reciente (Últimos 5 Partidos)
-                </h3>
-                <p class="text-xs sm:text-sm mb-0" style="color: var(--text-muted);">
-                  Evolución más reciente de cada club ordenado por puntaje
-                </p>
+                <strong>PJ</strong> Jugados &bull; <strong>PG</strong> Ganados &bull; <strong>PE</strong> Empates &bull; <strong>PP</strong> Perdidos &bull; <strong>DG</strong> Diferencia &bull; <strong>PTS</strong> Puntos
               </div>
-              <div class="flex items-center gap-3 text-xs font-semibold" style="color: var(--text-secondary);">
-                <span class="inline-flex items-center gap-1"><span class="form-dot form-dot-g" aria-hidden="true">G</span> Ganado</span>
-                <span class="inline-flex items-center gap-1"><span class="form-dot form-dot-e" aria-hidden="true">E</span> Empatado</span>
-                <span class="inline-flex items-center gap-1"><span class="form-dot form-dot-p" aria-hidden="true">P</span> Perdido</span>
-              </div>
-            </div>
-            <div id="contenedorRachasDetalladas" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              <!-- Contenido dinámico -->
             </div>
           </div>
 
-        </div>
-      </section>
+          <p class="small mb-0" style="color: var(--text-muted);">
+            Desempate oficial: Puntos &rarr; Diferencia de goles (DG) &rarr; Goles a favor (GF) &rarr; Orden alfabético. Partidos programados o suspendidos no suman puntos.
+          </p>
+        </section>
 
+        <!-- ============================================================
+             MÓDULO 2: ENCUENTROS Y RESULTADOS (AGRUPADOS POR JORNADA)
+        ============================================================ -->
+        <section class="tab-pane fade" id="tab-encuentros" role="tabpanel" aria-labelledby="tab-encuentros-btn">
+
+          <div class="section-header">
+            <div>
+              <h2 class="section-heading">Encuentros y Resultados</h2>
+              <p class="section-subtitle">Partidos agrupados por jornada con filtros rápidos por estado, club y fecha</p>
+            </div>
+            <button id="btnAbrirModalEncuentro" type="button" class="btn-app btn-app-primary">
+              <i class="bi bi-plus-lg" aria-hidden="true"></i><span>Registrar Partido</span>
+            </button>
+          </div>
+
+          <div id="errorEncuentrosBanner" class="status-banner status-banner-error hidden" role="alert">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-wifi-off" aria-hidden="true"></i>
+              <span id="errorEncuentrosTexto">No pudimos cargar los encuentros.</span>
+            </div>
+            <button type="button" class="btn-app btn-app-secondary btn-app-sm" id="btnReintentarEncuentros">
+              <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar
+            </button>
+          </div>
+
+          <!-- Pills rápidos de estado -->
+          <div class="status-pills-bar" id="pillsEstadoEncuentros" role="group" aria-label="Filtrar partidos por estado">
+            <button type="button" class="status-pill-btn active" data-estado="TODOS">
+              Todos <span class="pill-count" id="cntEstadoTodos">0</span>
+            </button>
+            <button type="button" class="status-pill-btn" data-estado="FINALIZADO">
+              Finalizados <span class="pill-count" id="cntEstadoFinalizado">0</span>
+            </button>
+            <button type="button" class="status-pill-btn" data-estado="EN_JUEGO">
+              En juego <span class="pill-count" id="cntEstadoEnJuego">0</span>
+            </button>
+            <button type="button" class="status-pill-btn" data-estado="PROGRAMADO">
+              Programados <span class="pill-count" id="cntEstadoProgramado">0</span>
+            </button>
+            <button type="button" class="status-pill-btn" data-estado="SUSPENDIDO">
+              Suspendidos <span class="pill-count" id="cntEstadoSuspendido">0</span>
+            </button>
+          </div>
+
+          <!-- Barra de filtros con aplicación inmediata por club y chips removibles -->
+          <div id="filtrosEncuentrosBar" class="filter-bar">
+            <div class="filter-grid">
+              <div>
+                <label for="filtroEquipoEncuentro" class="field-label">Club participante</label>
+                <select id="filtroEquipoEncuentro" class="form-select">
+                  <option value="">Todos los clubes</option>
+                </select>
+              </div>
+              <div>
+                <label for="filtroFechaInicio" class="field-label">Desde</label>
+                <input type="date" id="filtroFechaInicio" class="form-control">
+              </div>
+              <div>
+                <label for="filtroFechaFin" class="field-label">Hasta</label>
+                <input type="date" id="filtroFechaFin" class="form-control">
+              </div>
+              <div class="d-flex gap-2">
+                <button id="btnFiltrarEncuentrosFecha" type="button" class="btn-app btn-app-primary flex-grow-1">
+                  <i class="bi bi-funnel" aria-hidden="true"></i><span>Aplicar</span>
+                </button>
+                <button id="btnLimpiarFiltroEncuentros" type="button" class="btn-app btn-app-secondary">
+                  <span>Limpiar</span>
+                </button>
+              </div>
+            </div>
+            <div id="chipsFiltrosActivos" class="active-chips-row hidden" aria-live="polite"></div>
+          </div>
+
+          <!-- Contenedor agrupado por Jornadas -->
+          <div id="listaEncuentrosContainer"></div>
+
+          <div id="sinEncuentrosMsg" class="hidden empty-state">
+            <i class="bi bi-calendar-x fs-1 d-block mb-2" style="color: var(--text-muted);" aria-hidden="true"></i>
+            <h3 class="fs-6 fw-bold mb-1" style="color: var(--text-main);" id="sinEncuentrosTitulo">No hay partidos registrados</h3>
+            <p class="small mb-3" style="color: var(--text-muted);" id="sinEncuentrosDesc">
+              Registra el primer partido para actualizar automáticamente la clasificación.
+            </p>
+            <button type="button" class="btnRegistrarPrimerEncuentro btn-app btn-app-primary">
+              <i class="bi bi-plus-lg" aria-hidden="true"></i> Registrar Partido
+            </button>
+          </div>
+        </section>
+
+        <!-- ============================================================
+             MÓDULO 3: DIRECTORIO DE CLUBES ENRIQUECIDO
+        ============================================================ -->
+        <section class="tab-pane fade" id="tab-equipos" role="tabpanel" aria-labelledby="tab-equipos-btn">
+
+          <div class="section-header">
+            <div>
+              <h2 class="section-heading">Clubes Participantes</h2>
+              <p class="section-subtitle">Administra los equipos inscritos, su posición actual, sedes y partidos</p>
+            </div>
+            <button id="btnAbrirModalEquipo" type="button" class="btn-app btn-app-primary">
+              <i class="bi bi-plus-lg" aria-hidden="true"></i><span>Agregar Equipo</span>
+            </button>
+          </div>
+
+          <div id="errorEquiposBanner" class="status-banner status-banner-error hidden" role="alert">
+            <div class="d-flex align-items-center gap-2">
+              <i class="bi bi-wifi-off" aria-hidden="true"></i>
+              <span id="errorEquiposTexto">No pudimos cargar los clubes.</span>
+            </div>
+            <button type="button" class="btn-app btn-app-secondary btn-app-sm" id="btnReintentarEquipos">
+              <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar
+            </button>
+          </div>
+
+          <div class="teams-toolbar" id="busquedaEquiposBar">
+            <div style="flex:1; max-width: 420px;">
+              <label for="inputBuscarEquipo" class="field-label">Buscar club</label>
+              <div class="search-input-wrap">
+                <i class="bi bi-search" aria-hidden="true"></i>
+                <input type="search" id="inputBuscarEquipo" class="form-control"
+                       placeholder="Busca por nombre, ciudad o estadio...">
+              </div>
+            </div>
+            <span class="small fw-semibold" style="color: var(--text-muted);" id="contadorEquipos" aria-live="polite">
+              0 clubes inscritos
+            </span>
+          </div>
+
+          <div id="listaEquiposContainer" class="teams-grid"></div>
+
+          <div id="sinEquiposMsg" class="hidden empty-state">
+            <i class="bi bi-shield fs-1 d-block mb-2" style="color: var(--text-muted);" aria-hidden="true"></i>
+            <h3 class="fs-6 fw-bold mb-1" style="color: var(--text-main);" id="sinEquiposTitulo">No hay equipos registrados</h3>
+            <p class="small mb-3" style="color: var(--text-muted);" id="sinEquiposDesc">
+              Agrega al menos dos clubes para poder registrar partidos en el campeonato.
+            </p>
+            <button type="button" class="btnCrearPrimerEquipo btn-app btn-app-primary">
+              <i class="bi bi-plus-lg" aria-hidden="true"></i> Agregar Equipo
+            </button>
+          </div>
+        </section>
+
+        <!-- ============================================================
+             MÓDULO 4: DASHBOARD DE ESTADÍSTICAS
+        ============================================================ -->
+        <section class="tab-pane fade" id="tab-dashboard" role="tabpanel" aria-labelledby="tab-dashboard-btn">
+          <div id="seccion-dashboard">
+
+            <div class="section-header">
+              <div>
+                <h2 class="section-heading">Estadísticas del Torneo</h2>
+                <p class="section-subtitle">Resumen de goles, líderes ofensivos y defensivos, comparativa y racha reciente</p>
+              </div>
+            </div>
+
+            <div id="errorDashboardBanner" class="status-banner status-banner-error hidden" role="alert">
+              <div class="d-flex align-items-center gap-2">
+                <i class="bi bi-wifi-off" aria-hidden="true"></i>
+                <span id="errorDashboardTexto">No pudimos cargar las estadísticas del torneo.</span>
+              </div>
+              <button type="button" class="btn-app btn-app-secondary btn-app-sm" id="btnReintentarDashboard">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Reintentar
+              </button>
+            </div>
+
+            <!-- 5 KPIs con iconos semánticos y escudos reales -->
+            <div class="kpi-grid">
+              <article class="app-card kpi-card">
+                <div class="kpi-top">
+                  <span class="kpi-label">Partidos</span>
+                  <span class="kpi-icon" aria-hidden="true"><i class="bi bi-calendar-check"></i></span>
+                </div>
+                <div class="kpi-value tabular-nums" id="statTotalPartidos">0</div>
+                <p class="kpi-foot" id="statPartidosFoot">Computados en tabla</p>
+              </article>
+
+              <article class="app-card kpi-card">
+                <div class="kpi-top">
+                  <span class="kpi-label">Goles totales</span>
+                  <span class="kpi-icon" aria-hidden="true"><i class="bi bi-bullseye"></i></span>
+                </div>
+                <div class="kpi-value tabular-nums" id="statTotalGoles">0</div>
+                <p class="kpi-foot">Anotados esta temporada</p>
+              </article>
+
+              <article class="app-card kpi-card">
+                <div class="kpi-top">
+                  <span class="kpi-label">Promedio de gol</span>
+                  <span class="kpi-icon" aria-hidden="true"><i class="bi bi-graph-up-arrow"></i></span>
+                </div>
+                <div class="kpi-value tabular-nums" id="statPromedioGoles">0.00</div>
+                <p class="kpi-foot">Por partido jugado</p>
+              </article>
+
+              <article class="app-card kpi-card">
+                <div class="kpi-top">
+                  <span class="kpi-label">Más goleador</span>
+                  <span class="kpi-icon" aria-hidden="true"><i class="bi bi-fire"></i></span>
+                </div>
+                <div class="kpi-club-row">
+                  <span id="statEscudoGoleador"></span>
+                  <div class="kpi-club-name truncate" id="statEquipoGoleador">--</div>
+                </div>
+                <p class="kpi-foot fw-semibold" style="color: var(--success-text);" id="statGolesLider">0 goles a favor</p>
+              </article>
+
+              <article class="app-card kpi-card">
+                <div class="kpi-top">
+                  <span class="kpi-label">Mejor defensa</span>
+                  <span class="kpi-icon" aria-hidden="true"><i class="bi bi-shield-check"></i></span>
+                </div>
+                <div class="kpi-club-row">
+                  <span id="statEscudoDefensa"></span>
+                  <div class="kpi-club-name truncate" id="statMejorDefensa">--</div>
+                </div>
+                <p class="kpi-foot fw-semibold" style="color: var(--brand-accent);" id="statGolesDefensa">0 goles recibidos</p>
+              </article>
+            </div>
+
+            <!-- Gráfico horizontal interactivo (cero etiquetas cortadas) -->
+            <div class="app-card chart-card">
+              <div class="chart-header">
+                <div>
+                  <h3 class="fs-6 fw-bold mb-1" style="color: var(--text-main);" id="tituloGraficoPrincipal">
+                    Comparativa de Goles por Club
+                  </h3>
+                  <p class="small mb-0" style="color: var(--text-muted);" id="subtituloGraficoPrincipal">
+                    Goles a favor frente a goles recibidos en el torneo actual
+                  </p>
+                </div>
+                <div class="nav-tabs-segmented" role="group" aria-label="Cambiar métrica del gráfico">
+                  <button type="button" class="nav-link active" id="btnModoGraficoGoles" data-chart-mode="goles">
+                    Goles (GF / GC)
+                  </button>
+                  <button type="button" class="nav-link" id="btnModoGraficoPuntos" data-chart-mode="puntos">
+                    Puntos
+                  </button>
+                </div>
+              </div>
+              <div id="graficoVacioMsg" class="hidden py-5 text-center small" style="color: var(--text-muted);">
+                Aún no hay datos suficientes para mostrar el gráfico comparativo.
+              </div>
+              <div id="graficoContainer" class="chart-canvas-wrap">
+                <canvas id="graficoGolesFavorCanvas" role="img" aria-label="Gráfico horizontal de rendimiento por club"></canvas>
+              </div>
+            </div>
+
+            <!-- Forma reciente + Últimos resultados -->
+            <div class="dashboard-bottom-grid">
+              <div class="app-card p-3 p-sm-4">
+                <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap pb-3 mb-3"
+                     style="border-bottom: 1px solid var(--border-subtle);">
+                  <div>
+                    <h3 class="fs-6 fw-bold mb-0" style="color: var(--text-main);">Rendimiento Reciente</h3>
+                    <p class="small mb-0" style="color: var(--text-muted);">Últimos 5 partidos por club</p>
+                  </div>
+                  <div class="d-flex align-items-center gap-2 small fw-semibold" style="color: var(--text-secondary);">
+                    <span class="d-inline-flex align-items-center gap-1"><span class="form-dot form-dot-g" aria-hidden="true">G</span> Ganado</span>
+                    <span class="d-inline-flex align-items-center gap-1"><span class="form-dot form-dot-e" aria-hidden="true">E</span> Empate</span>
+                    <span class="d-inline-flex align-items-center gap-1"><span class="form-dot form-dot-p" aria-hidden="true">P</span> Perdido</span>
+                  </div>
+                </div>
+                <div id="contenedorRachasDetalladas" class="form-list"></div>
+              </div>
+
+              <div class="app-card p-3 p-sm-4">
+                <div class="d-flex align-items-center justify-content-between gap-2 pb-3 mb-3"
+                     style="border-bottom: 1px solid var(--border-subtle);">
+                  <div>
+                    <h3 class="fs-6 fw-bold mb-0" style="color: var(--text-main);">Últimos Resultados</h3>
+                    <p class="small mb-0" style="color: var(--text-muted);">Los 5 encuentros más recientes</p>
+                  </div>
+                </div>
+                <div id="contenedorUltimosResultados" class="form-list"></div>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+      </div>
     </div>
   </main>
 
-  <!-- ================================================================
-       PIE DE PÁGINA DISCRETO (Conserva contacto WhatsApp sin obstruir UI)
-  ================================================================ -->
+  <!-- Pie limpio y profesional -->
   <footer class="site-footer no-print">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-      <span>Liga Fútbol &bull; Gestión de Torneos 2026</span>
-      <a href="https://wa.me/51999999999?text=Hola!%20Quiero%20consultar%20sobre%20la%20Liga%20F%C3%BAtbol%20Torneo%202026"
-         target="_blank"
-         rel="noopener noreferrer"
-         class="inline-flex items-center gap-1.5 font-semibold hover:underline"
-         style="color: var(--success-text); text-decoration: none;">
-        <i class="bi bi-whatsapp" aria-hidden="true"></i>
-        <span>Soporte por WhatsApp</span>
-      </a>
+    <div class="app-container footer-inner">
+      <span><strong>Liga Fútbol</strong> &bull; Sistema de Gestión de Campeonatos 2026</span>
+      <span>Arquitectura de Microservicios &bull; Spring Boot + Spring Cloud</span>
     </div>
   </footer>
 
   <!-- ================================================================
-       MODAL: AGREGAR / EDITAR EQUIPO
+       DRAWER LATERAL: FICHA RÁPIDA DEL CLUB
+  ================================================================ -->
+  <div class="offcanvas offcanvas-end" tabindex="-1" id="drawerFichaClub" aria-labelledby="drawerClubNombre">
+    <div class="offcanvas-header">
+      <div class="d-flex align-items-center gap-3" style="min-width:0;">
+        <div id="drawerClubEscudo"></div>
+        <div style="min-width:0;">
+          <h2 class="offcanvas-title fs-5 fw-bold truncate mb-0" id="drawerClubNombre">Club</h2>
+          <p class="small mb-0 truncate" style="color: var(--text-muted);" id="drawerClubSede">--</p>
+        </div>
+      </div>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Cerrar ficha del club"></button>
+    </div>
+    <div class="offcanvas-body d-flex flex-column gap-3">
+      <div class="app-card p-3">
+        <div class="d-flex align-items-center justify-content-between mb-2">
+          <span class="kpi-label">Rendimiento actual</span>
+          <span class="club-rank-pill" id="drawerClubPuesto">#--</span>
+        </div>
+        <div class="d-grid gap-2 text-center tabular-nums" style="grid-template-columns: repeat(4, 1fr);" id="drawerClubStatsGrid"></div>
+        <div class="d-flex align-items-center justify-content-between mt-3 pt-2" style="border-top: 1px solid var(--border-subtle);">
+          <span class="small fw-semibold" style="color: var(--text-muted);">Últimos 5</span>
+          <div id="drawerClubRacha" class="form-dots-row"></div>
+        </div>
+      </div>
+
+      <div>
+        <h3 class="fs-6 fw-bold mb-2" style="color: var(--text-main);">Partidos del club</h3>
+        <div id="drawerClubPartidos" class="form-list"></div>
+      </div>
+
+      <div class="mt-auto pt-3 d-flex gap-2" style="border-top: 1px solid var(--border-subtle);">
+        <button type="button" class="btn-app btn-app-primary flex-grow-1" id="btnDrawerVerPartidos">
+          <i class="bi bi-calendar3" aria-hidden="true"></i><span>Ver en Encuentros</span>
+        </button>
+        <button type="button" class="btn-app btn-app-secondary" id="btnDrawerEditarClub">
+          <i class="bi bi-pencil" aria-hidden="true"></i><span>Editar</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       MODAL: AGREGAR / EDITAR EQUIPO (con vista previa del escudo)
   ================================================================ -->
   <div class="modal fade" id="modalEquipo" tabindex="-1" aria-labelledby="modalEquipoTitulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
@@ -545,16 +606,24 @@
         <form id="formEquipo" novalidate>
           <div class="modal-header">
             <div>
-              <h2 class="modal-title font-bold text-lg mb-0" id="modalEquipoTitulo">Agregar Equipo</h2>
-              <p class="text-xs mb-0 mt-0.5" style="color: var(--text-muted);">
-                Completa los datos básicos del club participante
-              </p>
+              <h2 class="modal-title fs-5 fw-bold mb-0" id="modalEquipoTitulo">Agregar Equipo</h2>
+              <p class="small mb-0" style="color: var(--text-muted);">Completa los datos básicos del club</p>
             </div>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar ventana"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
           </div>
 
-          <div class="modal-body p-4 sm:p-5 space-y-4">
+          <div class="modal-body p-4 d-flex flex-column gap-3">
             <input type="hidden" id="equipoId" value="">
+
+            <!-- Vista previa del escudo/monograma -->
+            <div class="d-flex align-items-center gap-3 p-3 rounded-3"
+                 style="background: var(--surface-2); border: 1px solid var(--border-subtle);">
+              <div id="previewEscudoEquipo"></div>
+              <div style="min-width:0;">
+                <div class="fw-bold truncate" id="previewNombreEquipo" style="color: var(--text-main);">Nuevo Club</div>
+                <div class="small truncate" id="previewCiudadEquipo" style="color: var(--text-muted);">Ciudad sede</div>
+              </div>
+            </div>
 
             <div id="alertaErrorEquipo" class="status-banner status-banner-error hidden mb-0" role="alert">
               <span id="alertaErrorEquipoTexto"></span>
@@ -565,8 +634,7 @@
                 Nombre del club <span class="field-tag field-tag-req">Obligatorio</span>
               </label>
               <input type="text" class="form-control" id="equipoNombre"
-                     placeholder="Ej: Sporting Cristal" required minlength="2" maxlength="100"
-                     aria-describedby="errEquipoNombre">
+                     placeholder="Ej: Sporting Cristal" required minlength="2" maxlength="100" aria-describedby="errEquipoNombre">
               <div id="errEquipoNombre" class="field-error-msg" role="alert"></div>
             </div>
 
@@ -575,8 +643,7 @@
                 Ciudad sede <span class="field-tag field-tag-req">Obligatorio</span>
               </label>
               <input type="text" class="form-control" id="equipoCiudad"
-                     placeholder="Ej: Lima, Arequipa, Cusco..." required minlength="2" maxlength="100"
-                     aria-describedby="errEquipoCiudad">
+                     placeholder="Ej: Lima, Arequipa, Cusco..." required minlength="2" maxlength="100" aria-describedby="errEquipoCiudad">
               <div id="errEquipoCiudad" class="field-error-msg" role="alert"></div>
             </div>
 
@@ -585,19 +652,15 @@
                 Estadio principal <span class="field-tag field-tag-opt">Opcional</span>
               </label>
               <input type="text" class="form-control" id="equipoEstadio"
-                     placeholder="Ej: Estadio Alberto Gallardo" maxlength="150"
-                     aria-describedby="ayudaEstadioEquipo">
-              <p id="ayudaEstadioEquipo" class="field-help mb-0">
-                Se seleccionará automáticamente cuando este equipo juegue como local.
-              </p>
+                     placeholder="Ej: Estadio Alberto Gallardo" maxlength="150">
+              <p class="field-help mb-0">Se asignará automáticamente cuando este club juegue de local.</p>
             </div>
           </div>
 
-          <div class="modal-footer flex items-center justify-end gap-2">
-            <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
-            <button type="submit" class="btn-primary-app" id="btnGuardarEquipo">
-              <i class="bi bi-check-lg" aria-hidden="true"></i>
-              <span>Guardar Equipo</span>
+          <div class="modal-footer">
+            <button type="button" class="btn-app btn-app-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn-app btn-app-primary" id="btnGuardarEquipo">
+              <i class="bi bi-check-lg" aria-hidden="true"></i><span>Guardar Equipo</span>
             </button>
           </div>
         </form>
@@ -606,27 +669,36 @@
   </div>
 
   <!-- ================================================================
-       MODAL: REGISTRAR / EDITAR ENCUENTRO (5 grupos lógicos claros)
+       MODAL: REGISTRAR / EDITAR ENCUENTRO (Vista previa en vivo + 5 grupos)
   ================================================================ -->
   <div class="modal fade" id="modalEncuentro" tabindex="-1" aria-labelledby="modalEncuentroTitulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
       <div class="modal-content">
         <form id="formEncuentro" novalidate>
-
           <div class="modal-header">
             <div>
-              <h2 class="modal-title font-bold text-lg mb-0" id="modalEncuentroTitulo">Registrar Partido</h2>
-              <p class="text-xs mb-0 mt-0.5" style="color: var(--text-muted);">
-                Completa los datos esenciales del encuentro. Las estadísticas avanzadas son opcionales.
-              </p>
+              <h2 class="modal-title fs-5 fw-bold mb-0" id="modalEncuentroTitulo">Registrar Partido</h2>
+              <p class="small mb-0" style="color: var(--text-muted);">Completa los datos esenciales; las estadísticas adicionales son opcionales</p>
             </div>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar ventana"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
           </div>
 
-          <div class="modal-body p-4 sm:p-5 space-y-4">
+          <div class="modal-body p-3 p-sm-4 d-flex flex-column gap-3">
             <input type="hidden" id="encuentroId" value="">
 
-            <!-- Error general del servidor (conserva los datos ingresados) -->
+            <!-- Vista previa en vivo del marcador -->
+            <div class="live-match-preview" aria-live="polite">
+              <div class="d-flex align-items-center justify-content-end gap-2 text-end" style="min-width:0;">
+                <span class="fw-bold small truncate" id="previewLocalNombre">Local</span>
+                <span id="previewLocalEscudo"></span>
+              </div>
+              <div class="live-preview-score tabular-nums" id="previewMarcador">0 &ndash; 0</div>
+              <div class="d-flex align-items-center justify-content-start gap-2 text-start" style="min-width:0;">
+                <span id="previewVisitanteEscudo"></span>
+                <span class="fw-bold small truncate" id="previewVisitanteNombre">Visitante</span>
+              </div>
+            </div>
+
             <div id="alertaErrorEncuentro" class="status-banner status-banner-error hidden mb-0" role="alert">
               <span id="alertaErrorEncuentroTexto"></span>
             </div>
@@ -634,11 +706,9 @@
             <!-- GRUPO 1: SELECCIÓN DE EQUIPOS -->
             <div class="form-section-box">
               <h3 class="form-section-title">
-                <span class="step-num" aria-hidden="true">1</span>
-                <span>Selección de equipos</span>
+                <span class="step-num" aria-hidden="true">1</span><span>Selección de equipos</span>
               </h3>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div class="form-grid-2">
                 <div>
                   <label for="selectEquipoLocal" class="field-label">
                     Equipo local <span class="field-tag field-tag-req">Obligatorio</span>
@@ -648,7 +718,6 @@
                   </select>
                   <div id="errEquipoLocal" class="field-error-msg" role="alert"></div>
                 </div>
-
                 <div>
                   <label for="selectEquipoVisitante" class="field-label">
                     Equipo visitante <span class="field-tag field-tag-req">Obligatorio</span>
@@ -659,24 +728,17 @@
                   <div id="errEquipoVisitante" class="field-error-msg" role="alert"></div>
                 </div>
               </div>
-
-              <!-- Alerta inmediata si ambos equipos son iguales -->
               <div id="alertaMismoEquipo" class="status-banner status-banner-error hidden mt-3 mb-0" role="alert">
-                <div class="flex items-center gap-2">
-                  <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
-                  <span>Un equipo no puede jugar contra sí mismo. Selecciona dos clubes diferentes.</span>
-                </div>
+                <span><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>Un equipo no puede jugar contra sí mismo.</span>
               </div>
             </div>
 
             <!-- GRUPO 2: FECHA, HORA Y JORNADA -->
             <div class="form-section-box">
               <h3 class="form-section-title">
-                <span class="step-num" aria-hidden="true">2</span>
-                <span>Fecha, hora y jornada</span>
+                <span class="step-num" aria-hidden="true">2</span><span>Fecha, hora y jornada</span>
               </h3>
-
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div class="form-grid-3">
                 <div>
                   <label for="encuentroFecha" class="field-label">
                     Fecha <span class="field-tag field-tag-req">Obligatorio</span>
@@ -684,14 +746,12 @@
                   <input type="date" class="form-control" id="encuentroFecha" required aria-describedby="errEncuentroFecha">
                   <div id="errEncuentroFecha" class="field-error-msg" role="alert"></div>
                 </div>
-
                 <div>
                   <label for="encuentroHora" class="field-label">
-                    Hora de inicio <span class="field-tag field-tag-opt">Opcional</span>
+                    Hora <span class="field-tag field-tag-opt">Opcional</span>
                   </label>
                   <input type="time" class="form-control" id="encuentroHora" value="15:30">
                 </div>
-
                 <div>
                   <label for="encuentroJornada" class="field-label">
                     Jornada <span class="field-tag field-tag-opt">Opcional</span>
@@ -701,14 +761,12 @@
               </div>
             </div>
 
-            <!-- GRUPO 3: MARCADOR Y ESTADO DEL ENCUENTRO -->
+            <!-- GRUPO 3: MARCADOR Y ESTADO -->
             <div class="form-section-box">
               <h3 class="form-section-title">
-                <span class="step-num" aria-hidden="true">3</span>
-                <span>Marcador y estado del encuentro</span>
+                <span class="step-num" aria-hidden="true">3</span><span>Marcador y estado</span>
               </h3>
-
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-start">
+              <div class="form-grid-3">
                 <div>
                   <label for="golesLocal" class="field-label">
                     Goles local <span class="field-tag field-tag-req">Obligatorio</span>
@@ -717,7 +775,6 @@
                          id="golesLocal" required aria-describedby="errGolesLocal">
                   <div id="errGolesLocal" class="field-error-msg" role="alert"></div>
                 </div>
-
                 <div>
                   <label for="golesVisitante" class="field-label">
                     Goles visitante <span class="field-tag field-tag-req">Obligatorio</span>
@@ -726,7 +783,6 @@
                          id="golesVisitante" required aria-describedby="errGolesVisitante">
                   <div id="errGolesVisitante" class="field-error-msg" role="alert"></div>
                 </div>
-
                 <div>
                   <label for="encuentroEstado" class="field-label">
                     Estado <span class="field-tag field-tag-req">Obligatorio</span>
@@ -737,26 +793,23 @@
                     <option value="PROGRAMADO">Programado (no suma aún)</option>
                     <option value="SUSPENDIDO">Suspendido (no suma)</option>
                   </select>
-                  <p class="field-help mb-0">Solo partidos finalizados o en juego suman en la tabla.</p>
                 </div>
               </div>
             </div>
 
-            <!-- GRUPO 4: ESTADIO Y ÁRBITRO -->
+            <!-- GRUPO 4: ESTADIO Y ÁRBITRO (con datalist editable) -->
             <div class="form-section-box">
               <h3 class="form-section-title">
-                <span class="step-num" aria-hidden="true">4</span>
-                <span>Estadio y árbitro</span>
+                <span class="step-num" aria-hidden="true">4</span><span>Estadio y árbitro</span>
                 <span class="field-tag field-tag-opt ms-auto">Opcional</span>
               </h3>
-
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div class="form-grid-2">
                 <div>
-                  <div class="flex items-center justify-between gap-2 mb-1">
+                  <div class="d-flex align-items-center justify-content-between mb-1">
                     <label for="encuentroEstadio" class="field-label mb-0">Estadio / Sede</label>
                     <button type="button" id="btnToggleExcepcionEstadio"
-                            class="text-xs font-semibold hover:underline"
-                            style="background: transparent; border: none; color: var(--brand-accent); padding: 0; cursor: pointer;">
+                            class="small fw-semibold border-0 bg-transparent p-0"
+                            style="color: var(--brand-accent); cursor: pointer;">
                       Cambiar sede
                     </button>
                   </div>
@@ -766,50 +819,44 @@
                   <div id="contenedorEstadioCustom" class="hidden mt-2">
                     <label for="encuentroEstadioCustom" class="field-label">Nombre del estadio alterno</label>
                     <input type="text" class="form-control" id="encuentroEstadioCustom"
-                           placeholder="Escribe el nombre del estadio..." maxlength="150"
-                           aria-describedby="errEstadioCustom">
+                           placeholder="Escribe el nombre del estadio..." maxlength="150" aria-describedby="errEstadioCustom">
                     <div id="errEstadioCustom" class="field-error-msg" role="alert"></div>
                   </div>
-                  <p class="field-help mb-0" id="ayudaEstadioTexto">
-                    Se asigna automáticamente según el club local.
-                  </p>
+                  <p class="field-help mb-0" id="ayudaEstadioTexto">Se asigna automáticamente según el club local.</p>
                 </div>
 
                 <div>
                   <label for="encuentroArbitro" class="field-label">Árbitro principal</label>
-                  <select id="encuentroArbitro" class="form-select">
-                    <option value="" disabled selected>Selecciona un árbitro...</option>
-                    <option value="Diego Haro">Diego Haro</option>
-                    <option value="Kevin Ortega">Kevin Ortega</option>
-                    <option value="Víctor Hugo Carrillo">Víctor Hugo Carrillo</option>
-                    <option value="Bruno Pérez">Bruno Pérez</option>
-                    <option value="Michael Espinoza">Michael Espinoza</option>
-                  </select>
+                  <input type="text" class="form-control" id="encuentroArbitro" list="listaArbitrosSugeridos"
+                         placeholder="Selecciona o escribe un árbitro..." maxlength="100">
+                  <datalist id="listaArbitrosSugeridos">
+                    <option value="Diego Haro"></option>
+                    <option value="Kevin Ortega"></option>
+                    <option value="Víctor Hugo Carrillo"></option>
+                    <option value="Bruno Pérez"></option>
+                    <option value="Michael Espinoza"></option>
+                  </datalist>
                 </div>
               </div>
             </div>
 
-            <!-- GRUPO 5: ESTADÍSTICAS ADICIONALES (Acordeón accesible) -->
+            <!-- GRUPO 5: ESTADÍSTICAS ADICIONALES (ACORDEÓN) -->
             <details class="stats-accordion" id="acordeonStatsPartido">
               <summary>
-                <span class="flex items-center gap-2">
+                <span class="d-flex align-items-center gap-2">
                   <span class="step-num" aria-hidden="true">5</span>
-                  <span>Estadísticas adicionales del partido</span>
+                  <span>Estadísticas adicionales</span>
                   <span class="field-tag field-tag-opt">Opcional</span>
                 </span>
-                <span class="flex items-center gap-2 text-xs font-medium" style="color: var(--text-muted);">
-                  <span id="resumenStatsOpcionales">Posesión, tarjetas y tiros</span>
+                <span class="d-flex align-items-center gap-2 small fw-medium" style="color: var(--text-muted);">
+                  <span id="resumenStatsOpcionales">Posesión, tiros y tarjetas</span>
                   <i class="bi bi-chevron-down chevron-icon" aria-hidden="true"></i>
                 </span>
               </summary>
-
-              <div class="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-                <!-- Local -->
-                <div class="p-3.5 rounded-lg" style="background: var(--surface-1); border: 1px solid var(--border-subtle);">
-                  <h4 class="text-xs font-extrabold uppercase tracking-wider mb-3" style="color: var(--brand-accent);">
-                    Datos Equipo Local
-                  </h4>
-                  <div class="grid grid-cols-2 gap-3">
+              <div class="p-3 form-grid-2">
+                <div class="p-3 rounded-3" style="background: var(--surface-1); border: 1px solid var(--border-subtle);">
+                  <div class="small fw-bold text-uppercase mb-2" style="color: var(--brand-emerald);">Local</div>
+                  <div class="form-grid-2">
                     <div>
                       <label for="posesionLocal" class="field-label">Posesión (%)</label>
                       <input type="number" min="0" max="100" value="50" class="form-control tabular-nums" id="posesionLocal">
@@ -819,22 +866,18 @@
                       <input type="number" min="0" value="0" class="form-control tabular-nums" id="tirosLocal">
                     </div>
                     <div>
-                      <label for="amarillasLocal" class="field-label">Tarjetas amarillas</label>
+                      <label for="amarillasLocal" class="field-label">Amarillas</label>
                       <input type="number" min="0" value="0" class="form-control tabular-nums" id="amarillasLocal">
                     </div>
                     <div>
-                      <label for="rojasLocal" class="field-label">Tarjetas rojas</label>
+                      <label for="rojasLocal" class="field-label">Rojas</label>
                       <input type="number" min="0" value="0" class="form-control tabular-nums" id="rojasLocal">
                     </div>
                   </div>
                 </div>
-
-                <!-- Visitante -->
-                <div class="p-3.5 rounded-lg" style="background: var(--surface-1); border: 1px solid var(--border-subtle);">
-                  <h4 class="text-xs font-extrabold uppercase tracking-wider mb-3" style="color: var(--text-secondary);">
-                    Datos Equipo Visitante
-                  </h4>
-                  <div class="grid grid-cols-2 gap-3">
+                <div class="p-3 rounded-3" style="background: var(--surface-1); border: 1px solid var(--border-subtle);">
+                  <div class="small fw-bold text-uppercase mb-2" style="color: var(--brand-accent);">Visitante</div>
+                  <div class="form-grid-2">
                     <div>
                       <label for="posesionVisitante" class="field-label">Posesión (%)</label>
                       <input type="number" min="0" max="100" value="50" class="form-control tabular-nums" id="posesionVisitante">
@@ -844,63 +887,57 @@
                       <input type="number" min="0" value="0" class="form-control tabular-nums" id="tirosVisitante">
                     </div>
                     <div>
-                      <label for="amarillasVisitante" class="field-label">Tarjetas amarillas</label>
+                      <label for="amarillasVisitante" class="field-label">Amarillas</label>
                       <input type="number" min="0" value="0" class="form-control tabular-nums" id="amarillasVisitante">
                     </div>
                     <div>
-                      <label for="rojasVisitante" class="field-label">Tarjetas rojas</label>
+                      <label for="rojasVisitante" class="field-label">Rojas</label>
                       <input type="number" min="0" value="0" class="form-control tabular-nums" id="rojasVisitante">
                     </div>
                   </div>
                 </div>
               </div>
             </details>
-
           </div>
 
-          <div class="modal-footer flex items-center justify-end gap-2">
-            <button type="button" class="btn-secondary-app" data-bs-dismiss="modal">Cancelar</button>
-            <button type="submit" class="btn-primary-app" id="btnGuardarEncuentro">
-              <i class="bi bi-check-lg" aria-hidden="true"></i>
-              <span>Guardar Partido</span>
+          <div class="modal-footer">
+            <button type="button" class="btn-app btn-app-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn-app btn-app-primary" id="btnGuardarEncuentro">
+              <i class="bi bi-check-lg" aria-hidden="true"></i><span>Guardar Partido</span>
             </button>
           </div>
-
         </form>
       </div>
     </div>
   </div>
 
   <!-- ================================================================
-       MODAL: CONFIRMACIÓN DE ACCIÓN DESTRUCTIVA
+       MODAL: CONFIRMACIÓN DE ELIMINACIÓN
   ================================================================ -->
   <div class="modal fade" id="modalConfirmarEliminar" tabindex="-1" aria-labelledby="confirmarTitulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-sm">
       <div class="modal-content p-4 text-center">
-        <div class="w-11 h-11 rounded-full mx-auto flex items-center justify-center text-lg mb-3"
-             style="background: var(--danger-bg); color: var(--danger-text); border: 1px solid var(--danger-border);"
+        <div class="mx-auto mb-3 d-flex align-items-center justify-content-center rounded-circle"
+             style="width:46px;height:46px;background:var(--danger-bg);color:var(--danger-text);border:1px solid var(--danger-border);"
              aria-hidden="true">
-          <i class="bi bi-trash3"></i>
+          <i class="bi bi-trash3 fs-5"></i>
         </div>
-        <h2 class="font-bold text-base mb-1.5" style="color: var(--text-main);" id="confirmarTitulo">¿Confirmar eliminación?</h2>
-        <p class="text-sm mb-4" style="color: var(--text-muted);" id="confirmarMensaje">Esta acción no se puede deshacer.</p>
-        <div class="flex gap-2 justify-center">
-          <button type="button" class="btn-secondary-app flex-1" data-bs-dismiss="modal">Cancelar</button>
-          <button type="button" class="btn-danger-solid flex-1" id="btnConfirmarEliminacionAccion">Eliminar</button>
+        <h2 class="fs-6 fw-bold mb-2" style="color: var(--text-main);" id="confirmarTitulo">¿Confirmar eliminación?</h2>
+        <p class="small mb-4" style="color: var(--text-muted);" id="confirmarMensaje">Esta acción no se puede deshacer.</p>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn-app btn-app-secondary flex-grow-1" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn-app btn-app-danger flex-grow-1" id="btnConfirmarEliminacionAccion">Eliminar</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Contenedor de Notificaciones Toast accesible -->
-  <div class="toast-container position-fixed bottom-0 end-0 p-3 z-50" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+  <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastContainer" style="z-index: 1080;" aria-live="polite" aria-atomic="true"></div>
 
-  <!-- Librerías externas -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.3/jspdf.plugin.autotable.min.js"></script>
-  <script src="app.js?v=9"></script>
-
+  <script src="app.js?v=10"></script>
 </body>
 </html>
