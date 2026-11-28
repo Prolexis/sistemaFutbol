@@ -2,7 +2,7 @@ package com.liga.ms_estadisticas.client;
 
 import com.liga.ms_estadisticas.dto.EquipoDTO;
 import com.liga.ms_estadisticas.exception.RecursoNoEncontradoException;
-import com.liga.ms_estadisticas.exception.ReglaDeNegocioException;
+import com.liga.ms_estadisticas.exception.ServicioNoDisponibleException;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -31,7 +31,7 @@ public class EquipoClient {
                     .body(new ParameterizedTypeReference<List<EquipoDTO>>() {});
             return equipos != null ? equipos : Collections.emptyList();
         } catch (RestClientException | IllegalStateException ex) {
-            throw new ReglaDeNegocioException("No se pudo comunicar con MS-EQUIPOS para obtener los equipos.");
+            throw new ServicioNoDisponibleException("No se pudo comunicar con MS-EQUIPOS para obtener los equipos.");
         }
     }
 
@@ -49,7 +49,7 @@ public class EquipoClient {
         } catch (HttpClientErrorException.NotFound ex) {
             throw new RecursoNoEncontradoException("Equipo no encontrado con ID: " + id);
         } catch (RestClientException | IllegalStateException ex) {
-            throw new ReglaDeNegocioException("No se pudo comunicar con MS-EQUIPOS para obtener el equipo con ID: " + id);
+            throw new ServicioNoDisponibleException("No se pudo comunicar con MS-EQUIPOS para obtener el equipo con ID: " + id);
         }
     }
 }

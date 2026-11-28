@@ -58,21 +58,10 @@ public class EncuentroServiceImpl implements EncuentroService {
     @Override
     @Transactional(readOnly = true)
     public List<EncuentroResponseDTO> listarEncuentrosFiltrados(Long equipoId, LocalDate fechaInicio, LocalDate fechaFin) {
-        List<Encuentro> encuentros;
-
-        boolean tieneEquipo = equipoId != null;
-        boolean tieneFechas = fechaInicio != null && fechaFin != null;
-
-        if (tieneEquipo && tieneFechas) {
-            encuentros = encuentroRepository.findByEquipoIdAndFechaBetween(equipoId, fechaInicio, fechaFin);
-        } else if (tieneEquipo) {
-            encuentros = encuentroRepository.findByEquipoLocalIdOrEquipoVisitanteIdOrderByFechaDescIdDesc(equipoId, equipoId);
-        } else if (tieneFechas) {
-            encuentros = encuentroRepository.findByFechaBetweenOrderByFechaDescIdDesc(fechaInicio, fechaFin);
-        } else {
-            encuentros = encuentroRepository.findAllByOrderByFechaDescIdDesc();
+        if (fechaInicio != null && fechaFin != null && fechaInicio.isAfter(fechaFin)) {
+            throw new ReglaDeNegocioException("La fecha de inicio no puede ser posterior a la fecha de fin.");
         }
-
+        List<Encuentro> encuentros = encuentroRepository.buscarFiltrados(equipoId, fechaInicio, fechaFin);
         return mapListWithEquipos(encuentros);
     }
 

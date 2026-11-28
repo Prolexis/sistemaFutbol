@@ -29,5 +29,15 @@ public interface EncuentroRepository extends JpaRepository<Encuentro, Long> {
             @Param("fechaInicio") LocalDate fechaInicio,
             @Param("fechaFin") LocalDate fechaFin);
 
+    @Query("SELECT e FROM Encuentro e WHERE " +
+           "(:equipoId IS NULL OR e.equipoLocalId = :equipoId OR e.equipoVisitanteId = :equipoId) " +
+           "AND (:fechaInicio IS NULL OR e.fecha >= :fechaInicio) " +
+           "AND (:fechaFin IS NULL OR e.fecha <= :fechaFin) " +
+           "ORDER BY e.fecha DESC, e.id DESC")
+    List<Encuentro> buscarFiltrados(
+            @Param("equipoId") Long equipoId,
+            @Param("fechaInicio") LocalDate fechaInicio,
+            @Param("fechaFin") LocalDate fechaFin);
+
     List<Encuentro> findTop5ByOrderByIdDesc();
 }

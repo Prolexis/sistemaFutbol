@@ -1,7 +1,7 @@
 package com.liga.ms_estadisticas.client;
 
 import com.liga.ms_estadisticas.dto.EncuentroDTO;
-import com.liga.ms_estadisticas.exception.ReglaDeNegocioException;
+import com.liga.ms_estadisticas.exception.ServicioNoDisponibleException;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -29,7 +29,7 @@ public class EncuentroClient {
                     .body(new ParameterizedTypeReference<List<EncuentroDTO>>() {});
             return encuentros != null ? encuentros : Collections.emptyList();
         } catch (RestClientException | IllegalStateException ex) {
-            throw new ReglaDeNegocioException("No se pudo comunicar con MS-ENCUENTROS para obtener los encuentros.");
+            throw new ServicioNoDisponibleException("No se pudo comunicar con MS-ENCUENTROS para obtener los encuentros.");
         }
     }
 }

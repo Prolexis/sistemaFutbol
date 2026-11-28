@@ -20,9 +20,10 @@
 // =====================================================================
 // 1. CONFIGURACIÓN Y CONSTANTES DE ENDPOINTS (API GATEWAY :8080)
 // =====================================================================
-// Dirección base del API Gateway: http://IP_DEL_GATEWAY:8080
-// - Si se sirve desde el propio Gateway (:8080), toma automáticamente window.location.origin
-// - Si se abre desde otro puerto/origen, usa http://localhost:8080 (o ?gateway=http://IP:8080)
+// Dirección base del API Gateway: http://IP_DEL_GATEWAY:PUERTO
+// - Si se indica ?gateway=http://IP:PUERTO, lo guarda y usa como override explícito
+// - Si se sirve directamente desde el API Gateway (cualquier puerto HTTP distinto de servidores estáticos locales), usa window.location.origin
+// - Si se abre desde archivo local o Live Server, usa localStorage o http://localhost:8080
 const GATEWAY_BASE_URL = (() => {
   const params = new URLSearchParams(window.location.search);
   const fromQuery = params.get('gateway');
@@ -31,7 +32,8 @@ const GATEWAY_BASE_URL = (() => {
     localStorage.setItem('liga-gateway-url', clean);
     return clean;
   }
-  if (window.location.protocol.startsWith('http') && window.location.port === '8080') {
+  const devStaticPorts = new Set(['5500', '5501', '3000', '5173']);
+  if (window.location.protocol.startsWith('http') && !devStaticPorts.has(window.location.port)) {
     return window.location.origin;
   }
   const fromStorage = localStorage.getItem('liga-gateway-url');

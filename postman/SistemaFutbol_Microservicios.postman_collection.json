@@ -1,0 +1,505 @@
+{
+  "info": {
+    "_postman_id": "a4f8b2c0-7d1e-4b3a-9c5e-202600000001",
+    "name": "SistemaFutbol - Validación Microservicios (Prompt 8)",
+    "description": "Colección de pruebas funcionales, integración inter-microservicio, LoadBalancer Round-Robin y tolerancia a fallos vía API Gateway.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Eureka & Descubrimiento",
+      "item": [
+        {
+          "name": "1.1 Verificar Eureka Server UI",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Eureka responde 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{eureka_url}}/"
+          }
+        },
+        {
+          "name": "1.2 Consultar servicios registrados en Eureka",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Eureka /eureka/apps responde 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Los 4 microservicios están registrados', function () {",
+                  "    const json = pm.response.json();",
+                  "    const apps = (json.applications && json.applications.application) || [];",
+                  "    const names = apps.map(a => a.name);",
+                  "    pm.expect(names).to.include('API-GATEWAY');",
+                  "    pm.expect(names).to.include('MS-EQUIPOS');",
+                  "    pm.expect(names).to.include('MS-ENCUENTROS');",
+                  "    pm.expect(names).to.include('MS-ESTADISTICAS');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{eureka_url}}/eureka/apps"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. CRUD Equipos (vía Gateway)",
+      "item": [
+        {
+          "name": "2.1 Listar equipos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Retorna lista no vacía', () => pm.expect(pm.response.json().length).to.be.above(0));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/equipos"
+          }
+        },
+        {
+          "name": "2.2 Crear equipo de prueba",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('equipo_test_id', body.id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Sport Boys Prueba\",\n  \"ciudad\": \"Callao\",\n  \"estadio\": \"Estadio Miguel Grau\"\n}"
+            },
+            "url": "{{gateway_url}}/api/equipos"
+          }
+        },
+        {
+          "name": "2.3 Validar nombre duplicado (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400 Bad Request por duplicado', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Sport Boys Prueba\",\n  \"ciudad\": \"Callao\",\n  \"estadio\": \"Estadio Miguel Grau\"\n}"
+            },
+            "url": "{{gateway_url}}/api/equipos"
+          }
+        },
+        {
+          "name": "2.4 Consultar equipo creado por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/equipos/{{equipo_test_id}}"
+          }
+        },
+        {
+          "name": "2.5 Buscar equipo por nombre",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Encuentra al menos 1 equipo', () => pm.expect(pm.response.json().length).to.be.above(0));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/equipos/buscar?nombre=Prueba"
+          }
+        },
+        {
+          "name": "2.6 Actualizar equipo de prueba",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Nombre actualizado', () => pm.expect(pm.response.json().nombre).to.eql('Sport Boys Editado'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Sport Boys Editado\",\n  \"ciudad\": \"Callao\",\n  \"estadio\": \"Estadio Miguel Grau\"\n}"
+            },
+            "url": "{{gateway_url}}/api/equipos/{{equipo_test_id}}"
+          }
+        },
+        {
+          "name": "2.7 Eliminar equipo de prueba",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 204 No Content', () => pm.response.to.have.status(204));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{gateway_url}}/api/equipos/{{equipo_test_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Encuentros & Comunicación MS-ENCUENTROS -> MS-EQUIPOS",
+      "item": [
+        {
+          "name": "3.1 Error por equipo inexistente (404 desde MS-EQUIPOS)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 404 Not Found', () => pm.response.to.have.status(404));",
+                  "pm.test('Mensaje indica validación con MS-EQUIPOS', () => pm.expect(pm.response.json().error).to.include('MS-EQUIPOS'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"equipoLocalId\": 9999,\n  \"equipoVisitanteId\": 1,\n  \"golesLocal\": 1,\n  \"golesVisitante\": 0,\n  \"fecha\": \"2026-10-12\",\n  \"estado\": \"FINALIZADO\"\n}"
+            },
+            "url": "{{gateway_url}}/api/encuentros"
+          }
+        },
+        {
+          "name": "3.2 Error por mismo equipo local y visitante (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400 Bad Request', () => pm.response.to.have.status(400));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"equipoLocalId\": 1,\n  \"equipoVisitanteId\": 1,\n  \"golesLocal\": 1,\n  \"golesVisitante\": 1,\n  \"fecha\": \"2026-10-12\",\n  \"estado\": \"FINALIZADO\"\n}"
+            },
+            "url": "{{gateway_url}}/api/encuentros"
+          }
+        },
+        {
+          "name": "3.3 Registrar encuentro válido (201)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201 Created', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.environment.set('encuentro_test_id', body.id);",
+                  "pm.test('Equipos enriquecidos desde MS-EQUIPOS', () => {",
+                  "    pm.expect(body.equipoLocal.nombre).to.be.a('string').and.not.empty;",
+                  "    pm.expect(body.equipoVisitante.nombre).to.be.a('string').and.not.empty;",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"equipoLocalId\": 5,\n  \"equipoVisitanteId\": 1,\n  \"golesLocal\": 2,\n  \"golesVisitante\": 0,\n  \"fecha\": \"2026-10-12\",\n  \"hora\": \"16:00\",\n  \"jornada\": 3,\n  \"estadio\": \"Estadio Garcilaso de la Vega\",\n  \"arbitro\": \"Diego Haro\",\n  \"estado\": \"FINALIZADO\"\n}"
+            },
+            "url": "{{gateway_url}}/api/encuentros"
+          }
+        },
+        {
+          "name": "3.4 Listar encuentros con filtro parcial de fecha",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Incluye cabecera X-Instance-Port', () => pm.response.to.have.header('X-Instance-Port'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/encuentros?fechaInicio=2026-10-01"
+          }
+        },
+        {
+          "name": "3.5 Eliminar encuentro de prueba (limpieza)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 204 No Content', () => pm.response.to.have.status(204));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": "{{gateway_url}}/api/encuentros/{{encuentro_test_id}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Estadísticas & Exportación CSV (MS-ESTADISTICAS)",
+      "item": [
+        {
+          "name": "4.1 Tabla de posiciones FIFA",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const rows = pm.response.json();",
+                  "pm.test('Contiene posiciones ordenadas desde 1', () => {",
+                  "    pm.expect(rows.length).to.be.above(0);",
+                  "    pm.expect(rows[0].posicion).to.eql(1);",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/encuentros/tabla-posiciones"
+          }
+        },
+        {
+          "name": "4.2 Estadísticas y racha de equipo (ID 1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const st = pm.response.json();",
+                  "pm.test('Incluye PJ, puntos y racha', () => {",
+                  "    pm.expect(st).to.have.property('PJ');",
+                  "    pm.expect(st).to.have.property('puntos');",
+                  "    pm.expect(st.racha).to.be.an('array');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/equipos/1/estadisticas"
+          }
+        },
+        {
+          "name": "4.3 Resumen global del torneo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('Incluye KPIs del campeonato', () => {",
+                  "    pm.expect(r).to.have.property('totalGoles');",
+                  "    pm.expect(r).to.have.property('totalPartidos');",
+                  "    pm.expect(r).to.have.property('promedioGolesPorPartido');",
+                  "    pm.expect(r).to.have.property('equipoMasGoleador');",
+                  "    pm.expect(r).to.have.property('equipoMejorDefensa');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/estadisticas/resumen"
+          }
+        },
+        {
+          "name": "4.4 Exportación CSV de tabla de posiciones",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "pm.test('Cabecera Content-Type text/csv', () => {",
+                  "    pm.expect(pm.response.headers.get('Content-Type')).to.include('text/csv');",
+                  "});",
+                  "pm.test('Cabecera Content-Disposition posiciones.csv', () => {",
+                  "    pm.expect(pm.response.headers.get('Content-Disposition')).to.include('posiciones.csv');",
+                  "});",
+                  "pm.test('Contiene encabezado CSV', () => {",
+                  "    pm.expect(pm.response.text()).to.include('Puesto,Equipo,Ciudad,PJ');",
+                  "});"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/estadisticas/posiciones/export/csv"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. LoadBalancer & Tolerancia a Fallos (MS-ENCUENTROS)",
+      "item": [
+        {
+          "name": "5.1 Encuentros recientes (Enviar repetidamente para observar 8083 <-> 8085)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200 OK', () => pm.response.to.have.status(200));",
+                  "const port = pm.response.headers.get('X-Instance-Port');",
+                  "const id = pm.response.headers.get('X-Instance-Id');",
+                  "pm.test('Retorna cabeceras X-Instance-Port y X-Instance-Id', () => {",
+                  "    pm.expect(port).to.be.oneOf(['8083', '8085']);",
+                  "    pm.expect(id).to.include('MS-ENCUENTROS');",
+                  "});",
+                  "console.log('Instancia que atendió la petición -> Port:', port, '| ID:', id);"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{gateway_url}}/api/encuentros/recientes"
+          }
+        }
+      ]
+    }
+  ]
+}

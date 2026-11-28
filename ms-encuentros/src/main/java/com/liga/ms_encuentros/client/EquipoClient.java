@@ -2,7 +2,7 @@ package com.liga.ms_encuentros.client;
 
 import com.liga.ms_encuentros.dto.EquipoDTO;
 import com.liga.ms_encuentros.exception.RecursoNoEncontradoException;
-import com.liga.ms_encuentros.exception.ReglaDeNegocioException;
+import com.liga.ms_encuentros.exception.ServicioNoDisponibleException;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -40,7 +40,7 @@ public class EquipoClient {
         } catch (HttpClientErrorException.NotFound ex) {
             throw new RecursoNoEncontradoException("El equipo con ID " + id + " no existe en MS-EQUIPOS.");
         } catch (RestClientException | IllegalStateException ex) {
-            throw new ReglaDeNegocioException(
+            throw new ServicioNoDisponibleException(
                     "No se pudo comunicar con MS-EQUIPOS para verificar el equipo con ID " + id + ".");
         }
     }
