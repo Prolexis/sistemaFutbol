@@ -39,7 +39,7 @@ public class EquipoClient {
             return equipo;
         } catch (HttpClientErrorException.NotFound ex) {
             throw new RecursoNoEncontradoException("El equipo con ID " + id + " no existe en MS-EQUIPOS.");
-        } catch (RestClientException ex) {
+        } catch (RestClientException | IllegalStateException ex) {
             throw new ReglaDeNegocioException(
                     "No se pudo comunicar con MS-EQUIPOS para verificar el equipo con ID " + id + ".");
         }
@@ -57,7 +57,7 @@ public class EquipoClient {
             }
             return equipos.stream()
                     .collect(Collectors.toMap(EquipoDTO::getId, Function.identity(), (a, b) -> a));
-        } catch (RestClientException ex) {
+        } catch (RestClientException | IllegalStateException ex) {
             return Collections.emptyMap();
         }
     }

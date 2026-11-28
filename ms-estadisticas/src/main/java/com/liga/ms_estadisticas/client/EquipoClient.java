@@ -30,7 +30,7 @@ public class EquipoClient {
                     .retrieve()
                     .body(new ParameterizedTypeReference<List<EquipoDTO>>() {});
             return equipos != null ? equipos : Collections.emptyList();
-        } catch (RestClientException ex) {
+        } catch (RestClientException | IllegalStateException ex) {
             throw new ReglaDeNegocioException("No se pudo comunicar con MS-EQUIPOS para obtener los equipos.");
         }
     }
@@ -48,7 +48,7 @@ public class EquipoClient {
             return equipo;
         } catch (HttpClientErrorException.NotFound ex) {
             throw new RecursoNoEncontradoException("Equipo no encontrado con ID: " + id);
-        } catch (RestClientException ex) {
+        } catch (RestClientException | IllegalStateException ex) {
             throw new ReglaDeNegocioException("No se pudo comunicar con MS-EQUIPOS para obtener el equipo con ID: " + id);
         }
     }

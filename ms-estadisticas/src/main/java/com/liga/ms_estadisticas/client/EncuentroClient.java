@@ -28,7 +28,7 @@ public class EncuentroClient {
                     .retrieve()
                     .body(new ParameterizedTypeReference<List<EncuentroDTO>>() {});
             return encuentros != null ? encuentros : Collections.emptyList();
-        } catch (RestClientException ex) {
+        } catch (RestClientException | IllegalStateException ex) {
             throw new ReglaDeNegocioException("No se pudo comunicar con MS-ENCUENTROS para obtener los encuentros.");
         }
     }
