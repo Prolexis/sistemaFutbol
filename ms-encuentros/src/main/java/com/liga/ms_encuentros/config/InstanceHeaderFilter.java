@@ -13,10 +13,10 @@ import java.io.IOException;
 @Component
 public class InstanceHeaderFilter extends OncePerRequestFilter {
 
-    @Value("${server.port}")
+    @Value("${server.port:8083}")
     private String serverPort;
 
-    @Value("${eureka.instance.instance-id:${spring.application.name}:${server.port}}")
+    @Value("${eureka.instance.instance-id:${spring.application.name:MS-ENCUENTROS}:${server.port:8083}}")
     private String instanceId;
 
     @Override
