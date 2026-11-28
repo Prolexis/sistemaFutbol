@@ -1,9 +1,7 @@
 /**
- * Liga Fútbol — Aplicación Frontend Moderna (v10)
- * Consume exclusivamente los endpoints REST del API Gateway.
- * Incluye: Hero Bento, Tabla interactiva con racha y Drawer de Ficha del Club,
- * Encuentros agrupados por Jornada, pills de estado, vista previa en vivo de marcador,
- * gráfico horizontal sin recortes con selector Goles/Puntos y WCAG 2.2 AA.
+ * Liga 1 — Aplicación Frontend ES6+ (v12)
+ * Principio central: claridad, rapidez de uso, baja fricción y accesibilidad WCAG 2.2 AA.
+ * Consume exclusivamente las APIs REST a través del API Gateway.
  */
 
 // =====================================================================
@@ -75,6 +73,7 @@ let statsEquiposCache = new Map();
 let estadoFiltroActivo = 'TODOS';
 let filtroServidorActivo = false;
 let modoGraficoActual = 'goles'; // 'goles' | 'puntos'
+let vistaEquiposActual = localStorage.getItem('liga-equipos-view') || 'grid';
 let clubDrawerActualId = null;
 let accionAEliminar = null;
 
@@ -84,14 +83,7 @@ let modalEliminarBS = null;
 let drawerClubBS = null;
 let graficoPrincipalChart = null;
 
-const MONOGRAM_COLORS = [
-  'linear-gradient(135deg, #0b3b2c, #059669)',
-  'linear-gradient(135deg, #1e3a8a, #2563eb)',
-  'linear-gradient(135deg, #7f1d1d, #dc2626)',
-  'linear-gradient(135deg, #581c87, #7c3aed)',
-  'linear-gradient(135deg, #78350f, #d97706)',
-  'linear-gradient(135deg, #134e4a, #0d9488)'
-];
+const MONOGRAM_COLORS = ['#0f4c3a', '#1d4ed8', '#991b1b', '#6d28d9', '#b45309', '#0f766e'];
 
 const prefersReducedMotion = () =>
   window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -105,11 +97,11 @@ async function fetchConTimeout(url, options = {}, timeoutMs = 12000) {
   try {
     return await fetch(url, { ...options, signal: controller.signal });
   } catch (err) {
-    console.error('[LigaFutbol API] Error de red:', url, err);
+    console.error('[Liga1 API] Error de red:', url, err);
     if (err.name === 'AbortError') {
       throw new Error('La solicitud tardó demasiado. Verifica tu conexión e intenta nuevamente.');
     }
-    throw new Error('No pudimos conectar con el servidor. Verifica la red e intenta nuevamente.');
+    throw new Error('No se pudo conectar con el servidor. Verifica tu conexión e intenta nuevamente.');
   } finally {
     clearTimeout(timer);
   }
@@ -122,22 +114,22 @@ async function extraerErrorAmigable(res, contexto = 'completar la operación') {
     detalle = json.error || json.message || '';
   } catch { /* sin JSON */ }
 
-  console.error(`[LigaFutbol API] HTTP ${res.status} en ${res.url}:`, detalle || res.statusText);
+  console.error(`[Liga1 API] HTTP ${res.status} en ${res.url}:`, detalle || res.statusText);
 
   if (res.status === 400 || res.status === 404 || res.status === 409) {
     if (detalle) return new Error(detalle);
     return new Error(res.status === 404
-      ? 'El registro solicitado ya no existe o fue eliminado.'
+      ? 'El registro solicitado no existe o ya fue eliminado.'
       : `Revisa los datos ingresados para ${contexto}.`);
   }
   if (res.status === 503 || res.status === 502 || res.status === 504) {
-    return new Error('El servicio se encuentra temporalmente no disponible. Intenta en unos segundos.');
+    return new Error('El servicio no está disponible temporalmente. Intenta nuevamente en unos segundos.');
   }
-  return new Error(`No pudimos ${contexto}. Intenta nuevamente o verifica la conexión.`);
+  return new Error(`No se pudo ${contexto}. Intenta nuevamente.`);
 }
 
 // =====================================================================
-// 4. INICIALIZACIÓN DEL DOM
+// 4. INICIALIZACIÓN
 // =====================================================================
 document.addEventListener('DOMContentLoaded', () => {
   const elModalEq = document.getElementById('modalEquipo');
@@ -154,7 +146,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('formEquipo')?.addEventListener('submit', manejarSubmitEquipo);
   document.getElementById('formEncuentro')?.addEventListener('submit', manejarSubmitEncuentro);
 
-  // Botones principales y accesos rápidos
+  // Botones de apertura
   document.getElementById('btnAbrirModalEquipo')?.addEventListener('click', abrirModalNuevoEquipo);
   document.getElementById('btnAbrirModalEncuentro')?.addEventListener('click', abrirModalNuevoEncuentro);
   document.querySelectorAll('.btnAccesoRapidoPartido, .btnRegistrarPrimerEncuentro').forEach(b =>
@@ -164,29 +156,19 @@ document.addEventListener('DOMContentLoaded', () => {
     b.addEventListener('click', abrirModalNuevoEquipo)
   );
 
-  // Hero card líder -> abre ficha del líder
-  const heroLider = document.getElementById('heroCardLider');
-  const abrirLider = () => {
-    if (tablaPosicionesCache.length > 0) abrirFichaClub(tablaPosicionesCache[0].equipoId);
-  };
-  heroLider?.addEventListener('click', abrirLider);
-  heroLider?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirLider(); }
-  });
-
-  // Reintentos por sección
+  // Reintentos seguros de lectura
   document.getElementById('btnReintentarTabla')?.addEventListener('click', cargarTablaPosiciones);
   document.getElementById('btnReintentarEncuentros')?.addEventListener('click', cargarEncuentros);
   document.getElementById('btnReintentarEquipos')?.addEventListener('click', cargarEquipos);
   document.getElementById('btnReintentarDashboard')?.addEventListener('click', cargarDashboard);
 
-  // Refresco único global
+  // Refresco global único
   document.getElementById('btnRefrescarTodo')?.addEventListener('click', async () => {
     await cargarTodosLosDatos();
-    mostrarToast('Información del torneo actualizada.', 'success');
+    mostrarToast('Información actualizada.', 'success');
   });
 
-  // Delegación de clics en Tabla -> Ficha del club
+  // Clic o teclado en filas de la tabla -> Ficha del club
   const tbodyTabla = document.getElementById('tablaPosicionesBody');
   tbodyTabla?.addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-equipo-id]');
@@ -199,7 +181,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Botones del Drawer Ficha del Club
+  // Acciones del Drawer
   document.getElementById('btnDrawerVerPartidos')?.addEventListener('click', () => {
     if (!clubDrawerActualId) return;
     drawerClubBS?.hide();
@@ -212,24 +194,40 @@ document.addEventListener('DOMContentLoaded', () => {
     prepararEdicionEquipo(id);
   });
 
-  // Delegación en tarjetas de Equipos
+  // Selector de vista Cuadrícula / Lista en Equipos
+  function aplicarVistaEquipos(vista) {
+    vistaEquiposActual = vista === 'list' ? 'list' : 'grid';
+    localStorage.setItem('liga-equipos-view', vistaEquiposActual);
+    const cont = document.getElementById('listaEquiposContainer');
+    const bGrid = document.getElementById('btnVistaEquiposGrid');
+    const bList = document.getElementById('btnVistaEquiposLista');
+    if (cont) {
+      cont.classList.toggle('teams-grid', vistaEquiposActual === 'grid');
+      cont.classList.toggle('teams-list', vistaEquiposActual === 'list');
+    }
+    bGrid?.classList.toggle('active', vistaEquiposActual === 'grid');
+    bGrid?.setAttribute('aria-pressed', String(vistaEquiposActual === 'grid'));
+    bList?.classList.toggle('active', vistaEquiposActual === 'list');
+    bList?.setAttribute('aria-pressed', String(vistaEquiposActual === 'list'));
+  }
+  aplicarVistaEquipos(vistaEquiposActual);
+  document.getElementById('btnVistaEquiposGrid')?.addEventListener('click', () => aplicarVistaEquipos('grid'));
+  document.getElementById('btnVistaEquiposLista')?.addEventListener('click', () => aplicarVistaEquipos('list'));
+
+  // Delegación en Equipos
   document.getElementById('listaEquiposContainer')?.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
     const id = Number(btn.dataset.id);
-    if (btn.dataset.action === 'ver-partidos-equipo') {
-      irAEncuentrosDeClub(id);
-    } else if (btn.dataset.action === 'ficha-equipo') {
-      abrirFichaClub(id);
-    } else if (btn.dataset.action === 'edit-equipo') {
-      prepararEdicionEquipo(id);
-    } else if (btn.dataset.action === 'delete-equipo') {
+    if (btn.dataset.action === 'ver-partidos-equipo') irAEncuentrosDeClub(id);
+    else if (btn.dataset.action === 'edit-equipo') prepararEdicionEquipo(id);
+    else if (btn.dataset.action === 'delete-equipo') {
       const eq = equiposCache.find(item => item.id === id);
-      confirmarEliminarEquipo(id, eq ? eq.nombre : `Club`);
+      confirmarEliminarEquipo(id, eq ? eq.nombre : 'este equipo');
     }
   });
 
-  // Delegación en tarjetas de Encuentros
+  // Delegación en Encuentros
   document.getElementById('listaEncuentrosContainer')?.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-action]');
     if (!btn) return;
@@ -238,7 +236,7 @@ document.addEventListener('DOMContentLoaded', () => {
     else if (btn.dataset.action === 'delete-encuentro') confirmarEliminarEncuentro(id);
   });
 
-  // Confirmar eliminación con bloqueo contra doble clic
+  // Confirmar eliminación sin doble clic
   const btnConfirmarEliminar = document.getElementById('btnConfirmarEliminacionAccion');
   btnConfirmarEliminar?.addEventListener('click', async () => {
     if (typeof accionAEliminar !== 'function' || btnConfirmarEliminar.disabled) return;
@@ -265,9 +263,7 @@ document.addEventListener('DOMContentLoaded', () => {
       btnToggle.setAttribute('aria-pressed', String(esOscuro));
       btnToggle.setAttribute('title', esOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
     }
-    if (graficoPrincipalChart) {
-      requestAnimationFrame(() => renderGraficoPrincipal());
-    }
+    if (graficoPrincipalChart) requestAnimationFrame(() => renderGraficoPrincipal());
   }
   aplicarTema(localStorage.getItem('liga-theme') || 'light');
   btnToggle?.addEventListener('click', () => {
@@ -275,15 +271,7 @@ document.addEventListener('DOMContentLoaded', () => {
     aplicarTema(actual === 'dark' ? 'light' : 'dark');
   });
 
-  // Header shadow on scroll
-  const siteHeader = document.getElementById('siteHeader');
-  if (siteHeader) {
-    const onScroll = () => siteHeader.classList.toggle('scrolled', window.scrollY > 8);
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-  }
-
-  // Sincronización de pestañas Escritorio <-> Móvil
+  // Sincronización Escritorio <-> Móvil
   const desktopTabs = document.querySelectorAll('#mainTabs button[data-bs-toggle="pill"]');
   const mobileTabs = document.querySelectorAll('#mainTabsMobile button[data-tab-target]');
 
@@ -328,70 +316,54 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Selector de modo de gráfico (Goles vs Puntos)
+  // Toggle gráfico Goles / Puntos
   document.querySelectorAll('button[data-chart-mode]').forEach(btn => {
     btn.addEventListener('click', () => {
       modoGraficoActual = btn.dataset.chartMode;
-      document.querySelectorAll('button[data-chart-mode]').forEach(b =>
-        b.classList.toggle('active', b === btn)
-      );
+      document.querySelectorAll('button[data-chart-mode]').forEach(b => b.classList.toggle('active', b === btn));
       renderGraficoPrincipal();
     });
   });
 
-  // Pills de estado en Encuentros
+  // Filtros de encuentros
   document.getElementById('pillsEstadoEncuentros')?.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-estado]');
     if (!btn) return;
     estadoFiltroActivo = btn.dataset.estado;
-    document.querySelectorAll('#pillsEstadoEncuentros button[data-estado]').forEach(b =>
-      b.classList.toggle('active', b === btn)
-    );
+    document.querySelectorAll('#pillsEstadoEncuentros button[data-estado]').forEach(b => b.classList.toggle('active', b === btn));
     aplicarVistaEncuentros();
   });
-
-  // Filtros de encuentros (cambio de club aplica al instante)
   document.getElementById('filtroEquipoEncuentro')?.addEventListener('change', filtrarEncuentrosPorFecha);
   document.getElementById('btnFiltrarEncuentrosFecha')?.addEventListener('click', filtrarEncuentrosPorFecha);
   document.getElementById('btnLimpiarFiltroEncuentros')?.addEventListener('click', limpiarFiltroEncuentros);
 
-  // Validación y preview en vivo: Modal Equipo
-  const inpEqNom = document.getElementById('equipoNombre');
-  const inpEqCiu = document.getElementById('equipoCiudad');
-  inpEqNom?.addEventListener('input', () => { validarCampoEquipo('equipoNombre'); actualizarPreviewEquipo(); });
-  inpEqCiu?.addEventListener('input', () => { validarCampoEquipo('equipoCiudad'); actualizarPreviewEquipo(); });
+  // Validación en vivo: Equipo
+  document.getElementById('equipoNombre')?.addEventListener('input', () => validarCampoEquipo('equipoNombre'));
+  document.getElementById('equipoCiudad')?.addEventListener('input', () => validarCampoEquipo('equipoCiudad'));
 
-  // Validación, prevención proactiva y preview en vivo: Modal Encuentro
+  // Validación en vivo: Partido
   const selLocal = document.getElementById('selectEquipoLocal');
-  const selVisitante = document.getElementById('selectEquipoVisitante');
-
-  function alCambiarEquiposModal() {
+  const selVis = document.getElementById('selectEquipoVisitante');
+  function alCambiarEquipos() {
     sincronizarOpcionesRivales();
     validarSeleccionEquipos();
     actualizarComboboxEstadios();
-    actualizarPreviewEncuentro();
   }
-  selLocal?.addEventListener('change', alCambiarEquiposModal);
-  selVisitante?.addEventListener('change', alCambiarEquiposModal);
+  selLocal?.addEventListener('change', alCambiarEquipos);
+  selVis?.addEventListener('change', alCambiarEquipos);
   document.getElementById('encuentroFecha')?.addEventListener('change', validarCampoFecha);
-  document.getElementById('golesLocal')?.addEventListener('input', () => {
-    validarCampoGoles('golesLocal', 'errGolesLocal');
-    actualizarPreviewEncuentro();
-  });
-  document.getElementById('golesVisitante')?.addEventListener('input', () => {
-    validarCampoGoles('golesVisitante', 'errGolesVisitante');
-    actualizarPreviewEncuentro();
-  });
+  document.getElementById('golesLocal')?.addEventListener('input', () => validarCampoGoles('golesLocal', 'errGolesLocal'));
+  document.getElementById('golesVisitante')?.addEventListener('input', () => validarCampoGoles('golesVisitante', 'errGolesVisitante'));
 
   // Estadio por excepción
   const selEstadio = document.getElementById('encuentroEstadio');
   selEstadio?.addEventListener('change', () => {
-    const customWrap = document.getElementById('contenedorEstadioCustom');
+    const wrap = document.getElementById('contenedorEstadioCustom');
     if (selEstadio.value === '__CUSTOM__') {
-      customWrap?.classList.remove('hidden');
+      wrap?.classList.remove('hidden');
       document.getElementById('encuentroEstadioCustom')?.focus();
     } else {
-      customWrap?.classList.add('hidden');
+      wrap?.classList.add('hidden');
       limpiarErrorCampo('encuentroEstadioCustom', 'errEstadioCustom');
     }
   });
@@ -405,7 +377,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-  // Posesión complementaria (100%)
+  // Posesión complementaria
   const inPosL = document.getElementById('posesionLocal');
   const inPosV = document.getElementById('posesionVisitante');
   if (inPosL && inPosV) {
@@ -438,7 +410,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnExportarPosicionesExcel')?.addEventListener('click', exportarPosicionesExcel);
   document.getElementById('btnExportarPosicionesPDF')?.addEventListener('click', exportarPosicionesPDF);
 
-  // Carga inicial con skeletons suaves
+  // Skeleton inicial y carga de datos
   renderSkeletonTabla();
   renderSkeletonEncuentros();
   renderSkeletonEquipos();
@@ -446,24 +418,24 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 // =====================================================================
-// 5. SKELETON LOADERS (NO BLOQUEANTES)
+// 5. SKELETON LOADERS
 // =====================================================================
 function renderSkeletonTabla() {
   const tbody = document.getElementById('tablaPosicionesBody');
   if (!tbody) return;
   tbody.innerHTML = Array.from({ length: 6 }).map(() => `
     <tr>
-      <td class="text-center"><span class="skeleton" style="width:24px;height:24px;"></span></td>
-      <td><div class="d-flex align-items-center gap-2"><span class="skeleton" style="width:32px;height:32px;"></span><span class="skeleton" style="width:140px;height:16px;"></span></div></td>
-      <td class="text-center"><span class="skeleton" style="width:22px;height:16px;"></span></td>
-      <td class="text-center col-hide-sm"><span class="skeleton" style="width:22px;height:16px;"></span></td>
-      <td class="text-center col-hide-sm"><span class="skeleton" style="width:22px;height:16px;"></span></td>
-      <td class="text-center col-hide-sm"><span class="skeleton" style="width:22px;height:16px;"></span></td>
-      <td class="text-center col-hide-lg"><span class="skeleton" style="width:22px;height:16px;"></span></td>
-      <td class="text-center col-hide-lg"><span class="skeleton" style="width:22px;height:16px;"></span></td>
+      <td class="text-center"><span class="skeleton" style="width:22px;height:20px;"></span></td>
+      <td><div class="d-flex align-items-center gap-2"><span class="skeleton" style="width:28px;height:28px;"></span><span class="skeleton" style="width:140px;height:14px;"></span></div></td>
+      <td class="text-center"><span class="skeleton" style="width:20px;height:14px;"></span></td>
+      <td class="text-center col-hide-sm"><span class="skeleton" style="width:20px;height:14px;"></span></td>
+      <td class="text-center col-hide-sm"><span class="skeleton" style="width:20px;height:14px;"></span></td>
+      <td class="text-center col-hide-sm"><span class="skeleton" style="width:20px;height:14px;"></span></td>
+      <td class="text-center col-hide-lg"><span class="skeleton" style="width:20px;height:14px;"></span></td>
+      <td class="text-center col-hide-lg"><span class="skeleton" style="width:20px;height:14px;"></span></td>
+      <td class="text-center"><span class="skeleton" style="width:24px;height:14px;"></span></td>
       <td class="text-center"><span class="skeleton" style="width:28px;height:16px;"></span></td>
-      <td class="text-center"><span class="skeleton" style="width:34px;height:24px;"></span></td>
-      <td class="text-center col-hide-xl"><span class="skeleton" style="width:90px;height:18px;"></span></td>
+      <td class="text-center col-hide-xl"><span class="skeleton" style="width:86px;height:16px;"></span></td>
     </tr>
   `).join('');
 }
@@ -472,10 +444,10 @@ function renderSkeletonEncuentros() {
   const cont = document.getElementById('listaEncuentrosContainer');
   if (!cont) return;
   cont.innerHTML = `<div class="matches-grid">${Array.from({ length: 4 }).map(() => `
-    <div class="app-card match-card">
-      <span class="skeleton" style="width:45%;height:16px;"></span>
-      <span class="skeleton" style="width:100%;height:42px;"></span>
-      <span class="skeleton" style="width:70%;height:14px;"></span>
+    <div class="match-row-card">
+      <span class="skeleton" style="width:45%;height:14px;"></span>
+      <span class="skeleton" style="width:100%;height:34px;"></span>
+      <span class="skeleton" style="width:65%;height:12px;"></span>
     </div>
   `).join('')}</div>`;
 }
@@ -484,21 +456,20 @@ function renderSkeletonEquipos() {
   const cont = document.getElementById('listaEquiposContainer');
   if (!cont) return;
   cont.innerHTML = Array.from({ length: 6 }).map(() => `
-    <div class="app-card club-card p-3 d-flex flex-column gap-3">
-      <div class="d-flex align-items-center gap-3">
-        <span class="skeleton" style="width:48px;height:48px;"></span>
+    <div class="club-card-compact">
+      <div class="club-card-main">
+        <span class="skeleton" style="width:42px;height:42px;"></span>
         <div class="flex-grow-1 d-flex flex-column gap-2">
-          <span class="skeleton" style="width:75%;height:16px;"></span>
-          <span class="skeleton" style="width:50%;height:12px;"></span>
+          <span class="skeleton" style="width:70%;height:14px;"></span>
+          <span class="skeleton" style="width:45%;height:12px;"></span>
         </div>
       </div>
-      <span class="skeleton" style="width:100%;height:30px;"></span>
     </div>
   `).join('');
 }
 
 // =====================================================================
-// 6. CARGA Y SINCRONIZACIÓN DE DATOS
+// 6. CARGA DE DATOS VÍA API GATEWAY
 // =====================================================================
 async function cargarTodosLosDatos() {
   const btn = document.getElementById('btnRefrescarTodo');
@@ -511,9 +482,8 @@ async function cargarTodosLosDatos() {
       cargarRecientes()
     ]);
     await cargarDashboardSilencioso();
-    actualizarHeroBento();
-    renderizarTablaPosiciones(tablaPosicionesCache); // Refresca columna Últimos 5
-    renderizarEquipos(equiposCache, false);           // Refresca puesto y puntos en tarjetas
+    actualizarResumenStrip();
+    renderizarTablaPosiciones(tablaPosicionesCache);
     marcarUltimaActualizacion();
   } finally {
     setBotonCargando(btn, false, 'Actualizar');
@@ -524,9 +494,7 @@ function marcarUltimaActualizacion() {
   const el = document.getElementById('textoUltimaActualizacion');
   if (!el) return;
   const ahora = new Date();
-  const hh = String(ahora.getHours()).padStart(2, '0');
-  const mm = String(ahora.getMinutes()).padStart(2, '0');
-  el.textContent = `Actualizado ${hh}:${mm}`;
+  el.textContent = `Actualizado ${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
 }
 
 async function cargarTablaPosiciones() {
@@ -537,7 +505,7 @@ async function cargarTablaPosiciones() {
     const data = await res.json();
     tablaPosicionesCache = Array.isArray(data) ? data : [];
     renderizarTablaPosiciones(tablaPosicionesCache);
-    actualizarHeroBento();
+    actualizarResumenStrip();
   } catch (err) {
     mostrarBannerError('errorTablaBanner', 'errorTablaTexto', err.message);
     if (tablaPosicionesCache.length === 0) renderizarTablaPosiciones([]);
@@ -548,7 +516,7 @@ async function cargarEquipos() {
   ocultarBannerError('errorEquiposBanner');
   try {
     const res = await fetchConTimeout(API.equipos.listar());
-    if (!res.ok) throw await extraerErrorAmigable(res, 'cargar los equipos');
+    if (!res.ok) throw await extraerErrorAmigable(res, 'cargar la lista de equipos');
     const data = await res.json();
     equiposCache = Array.isArray(data) ? data : [];
     const q = document.getElementById('inputBuscarEquipo')?.value || '';
@@ -564,7 +532,7 @@ async function cargarEncuentros() {
   ocultarBannerError('errorEncuentrosBanner');
   try {
     const res = await fetchConTimeout(API.encuentros.listar());
-    if (!res.ok) throw await extraerErrorAmigable(res, 'cargar los encuentros');
+    if (!res.ok) throw await extraerErrorAmigable(res, 'cargar la lista de encuentros');
     const data = await res.json();
     encuentrosCache = Array.isArray(data) ? data : [];
     encuentrosMostrados = encuentrosCache;
@@ -585,66 +553,36 @@ async function cargarRecientes() {
     recientesCache = Array.isArray(data) ? data : [];
     renderUltimosResultados(recientesCache);
   } catch (err) {
-    console.warn('[LigaFutbol] No se pudieron cargar recientes:', err);
+    console.warn('[Liga1] No se pudieron cargar recientes:', err);
   }
 }
 
 // =====================================================================
-// 7. HERO BENTO Y TABLA DE POSICIONES INTERACTIVA
+// 7. RESUMEN COMPACTO Y TABLA DE POSICIONES
 // =====================================================================
-function actualizarHeroBento() {
-  // 1. Líder actual
+function actualizarResumenStrip() {
   const lider = tablaPosicionesCache[0];
-  const elEscudo = document.getElementById('heroLiderEscudo');
-  const elNom = document.getElementById('heroLiderNombre');
-  const elMeta = document.getElementById('heroLiderMeta');
+  const elEsc = document.getElementById('stripLiderEscudo');
+  const elNom = document.getElementById('stripLiderNombre');
+  const elPts = document.getElementById('stripLiderPuntos');
+
   if (lider) {
-    if (elEscudo) elEscudo.innerHTML = avatarEquipo(lider.equipoNombre, 'shield-md');
+    if (elEsc) elEsc.innerHTML = avatarEquipo(lider.equipoNombre, 'shield-xs');
     if (elNom) elNom.textContent = lider.equipoNombre;
-    const dgStr = lider.diferenciaGoles > 0 ? `+${lider.diferenciaGoles}` : `${lider.diferenciaGoles}`;
-    if (elMeta) elMeta.textContent = `${pluralizar(lider.puntos, 'punto', 'puntos')} · ${dgStr} DG · ${lider.partidosJugados} PJ`;
+    if (elPts) elPts.textContent = `(${pluralizar(lider.puntos, 'pto', 'pts')})`;
   } else {
-    if (elEscudo) elEscudo.innerHTML = '';
-    if (elNom) elNom.textContent = 'Sin líder aún';
-    if (elMeta) elMeta.textContent = 'Registra encuentros para comenzar';
+    if (elEsc) elEsc.innerHTML = '';
+    if (elNom) elNom.textContent = 'Sin datos';
+    if (elPts) elPts.textContent = '';
   }
 
-  // 2. Último resultado
-  const ult = recientesCache[0] || encuentrosCache[0];
-  const elUltFecha = document.getElementById('heroUltimoFecha');
-  const elUltRes = document.getElementById('heroUltimoResultado');
-  if (ult && elUltRes) {
-    if (elUltFecha) elUltFecha.textContent = `${ult.jornada ? 'Jornada ' + ult.jornada + ' · ' : ''}${formatearFecha(ult.fecha)}`;
-    const loc = ult.equipoLocal?.nombre || 'Local';
-    const vis = ult.equipoVisitante?.nombre || 'Visitante';
-    elUltRes.innerHTML = `
-      <div class="d-flex align-items-center gap-2" style="min-width:0;flex:1;">
-        ${avatarEquipo(loc, 'shield-sm')}
-        <span class="small fw-bold truncate" style="color:var(--text-main);" title="${escapeHtml(loc)}">${escapeHtml(loc)}</span>
-      </div>
-      <span class="score-pill" style="font-size:0.95rem;padding:0.25rem 0.65rem;">${ult.golesLocal} &ndash; ${ult.golesVisitante}</span>
-      <div class="d-flex align-items-center justify-content-end gap-2 text-end" style="min-width:0;flex:1;">
-        <span class="small fw-bold truncate" style="color:var(--text-main);" title="${escapeHtml(vis)}">${escapeHtml(vis)}</span>
-        ${avatarEquipo(vis, 'shield-sm')}
-      </div>
-    `;
-  }
-
-  // 3. Pulso del campeonato
   const partidos = resumenCache?.totalPartidos ?? encuentrosCache.filter(e => e.estado !== 'PROGRAMADO' && e.estado !== 'SUSPENDIDO').length;
   const goles = resumenCache?.totalGoles ?? encuentrosCache.reduce((s, e) => s + (e.golesLocal || 0) + (e.golesVisitante || 0), 0);
-  const prom = resumenCache?.promedioGolesPorPartido ?? (partidos > 0 ? goles / partidos : 0);
 
-  const elP = document.getElementById('heroPulsoPartidos');
-  const elPLbl = document.getElementById('heroPulsoPartidosLbl');
-  const elG = document.getElementById('heroPulsoGoles');
-  const elGLbl = document.getElementById('heroPulsoGolesLbl');
-  const elProm = document.getElementById('heroPulsoPromedio');
-  if (elP) elP.textContent = String(partidos);
-  if (elPLbl) elPLbl.textContent = partidos === 1 ? 'partido' : 'partidos';
-  if (elG) elG.textContent = String(goles);
-  if (elGLbl) elGLbl.textContent = goles === 1 ? 'gol' : 'goles';
-  if (elProm) elProm.textContent = `${Number(prom).toFixed(2)} goles/partido`;
+  document.getElementById('stripTotalPartidos').textContent = String(partidos);
+  document.getElementById('stripPartidosLbl').textContent = partidos === 1 ? 'partido' : 'partidos';
+  document.getElementById('stripTotalGoles').textContent = String(goles);
+  document.getElementById('stripGolesLbl').textContent = goles === 1 ? 'gol' : 'goles';
 }
 
 function renderizarTablaPosiciones(lista) {
@@ -656,8 +594,8 @@ function renderizarTablaPosiciones(lista) {
     tbody.innerHTML = `
       <tr>
         <td colspan="11" class="text-center py-5 px-3">
-          <div class="fw-bold mb-1" style="color:var(--text-main);">Aún no hay posiciones registradas</div>
-          <div class="small" style="color:var(--text-muted);">Agrega clubes y registra partidos para generar la clasificación.</div>
+          <div class="fw-bold mb-1" style="color:var(--text-main);">Aún no hay posiciones disponibles</div>
+          <div class="small" style="color:var(--text-muted);">Registra equipos y resultados para calcular automáticamente la tabla.</div>
         </td>
       </tr>
     `;
@@ -669,12 +607,12 @@ function renderizarTablaPosiciones(lista) {
     tr.className = 'clickable-row';
     tr.dataset.equipoId = item.equipoId;
     tr.setAttribute('tabindex', '0');
-    tr.setAttribute('aria-label', `Puesto ${item.posicion}: ${item.equipoNombre}, ${item.puntos} puntos. Pulsa para ver ficha.`);
+    tr.setAttribute('aria-label', `Puesto ${item.posicion}: ${item.equipoNombre}, ${item.puntos} puntos. Pulsa para ver detalles.`);
 
     let posHtml = `<span class="pos-badge pos-n">${item.posicion}</span>`;
-    if (item.posicion === 1) { tr.classList.add('row-oro'); posHtml = `<span class="pos-badge pos-1">1</span>`; }
-    else if (item.posicion === 2) { tr.classList.add('row-plata'); posHtml = `<span class="pos-badge pos-2">2</span>`; }
-    else if (item.posicion === 3) { tr.classList.add('row-bronce'); posHtml = `<span class="pos-badge pos-3">3</span>`; }
+    if (item.posicion === 1) { tr.classList.add('row-oro'); posHtml = `<span class="pos-badge pos-1" title="1.º puesto">1</span>`; }
+    else if (item.posicion === 2) { tr.classList.add('row-plata'); posHtml = `<span class="pos-badge pos-2" title="2.º puesto">2</span>`; }
+    else if (item.posicion === 3) { tr.classList.add('row-bronce'); posHtml = `<span class="pos-badge pos-3" title="3.º puesto">3</span>`; }
 
     const dg = item.diferenciaGoles ?? 0;
     const dgClass = dg > 0 ? 'dg-pos' : (dg < 0 ? 'dg-neg' : 'dg-zero');
@@ -706,7 +644,7 @@ function renderizarTablaPosiciones(lista) {
       <td class="text-center tabular-nums col-hide-lg">${item.golesAFavor}</td>
       <td class="text-center tabular-nums col-hide-lg">${item.golesEnContra}</td>
       <td class="text-center tabular-nums ${dgClass}">${dgStr}</td>
-      <td class="text-center tabular-nums"><span class="pts-pill">${item.puntos}</span></td>
+      <td class="text-center tabular-nums"><span class="pts-value">${item.puntos}</span></td>
       <td class="text-center col-hide-xl">${rachaHtml}</td>
     `;
     tbody.appendChild(tr);
@@ -714,7 +652,7 @@ function renderizarTablaPosiciones(lista) {
 }
 
 // =====================================================================
-// 8. DRAWER LATERAL: FICHA RÁPIDA DEL CLUB
+// 8. DRAWER FICHA DEL CLUB
 // =====================================================================
 function abrirFichaClub(equipoId) {
   const club = equiposCache.find(e => e.id === equipoId);
@@ -725,12 +663,12 @@ function abrirFichaClub(equipoId) {
   clubDrawerActualId = equipoId;
   const nombre = club?.nombre || pos?.equipoNombre || 'Club';
   const ciudad = club?.ciudad || pos?.ciudad || '';
-  const estadio = club?.estadio || 'Sin estadio asignado';
+  const estadio = club?.estadio || 'Sin estadio registrado';
 
   document.getElementById('drawerClubEscudo').innerHTML = avatarEquipo(nombre, 'shield-md');
   document.getElementById('drawerClubNombre').textContent = nombre;
   document.getElementById('drawerClubSede').textContent = `${ciudad}${ciudad ? ' · ' : ''}${estadio}`;
-  document.getElementById('drawerClubPuesto').textContent = pos ? `#${pos.posicion} · ${pluralizar(pos.puntos, 'pto', 'pts')}` : 'Sin clasificar';
+  document.getElementById('drawerClubPuesto').textContent = pos ? `Puesto ${pos.posicion} · ${pluralizar(pos.puntos, 'pto', 'pts')}` : 'Sin clasificar';
 
   const pj = pos?.partidosJugados ?? st?.PJ ?? 0;
   const pg = pos?.partidosGanados ?? st?.PG ?? 0;
@@ -742,7 +680,7 @@ function abrirFichaClub(equipoId) {
 
   document.getElementById('drawerClubStatsGrid').innerHTML = `
     <div class="p-2 rounded-2" style="background:var(--surface-2);">
-      <div class="fw-bold fs-5" style="color:var(--text-main);">${pj}</div>
+      <div class="fw-bold fs-6" style="color:var(--text-main);">${pj}</div>
       <div class="small" style="color:var(--text-muted);">PJ</div>
     </div>
     <div class="p-2 rounded-2" style="background:var(--surface-2);">
@@ -754,37 +692,36 @@ function abrirFichaClub(equipoId) {
       <div class="small" style="color:var(--text-muted);">GF:GC</div>
     </div>
     <div class="p-2 rounded-2" style="background:var(--surface-2);">
-      <div class="fw-bold fs-5 ${dg > 0 ? 'dg-pos' : dg < 0 ? 'dg-neg' : 'dg-zero'}">${dg > 0 ? '+' + dg : dg}</div>
+      <div class="fw-bold fs-6 ${dg > 0 ? 'dg-pos' : dg < 0 ? 'dg-neg' : 'dg-zero'}">${dg > 0 ? '+' + dg : dg}</div>
       <div class="small" style="color:var(--text-muted);">DG</div>
     </div>
   `;
 
-  const rachaEl = document.getElementById('drawerClubRacha');
   const racha = st?.racha || [];
-  rachaEl.innerHTML = racha.length > 0 ? renderDotsRacha(racha) : `<span class="small" style="color:var(--text-muted);">Sin partidos</span>`;
+  document.getElementById('drawerClubRacha').innerHTML = racha.length
+    ? renderDotsRacha(racha)
+    : `<span class="small" style="color:var(--text-muted);">Sin partidos</span>`;
 
-  const partidosClub = encuentrosCache.filter(
-    enc => enc.equipoLocal?.id === equipoId || enc.equipoVisitante?.id === equipoId
-  ).slice(0, 6);
+  const partidosClub = encuentrosCache
+    .filter(e => e.equipoLocal?.id === equipoId || e.equipoVisitante?.id === equipoId)
+    .slice(0, 6);
 
   const contPartidos = document.getElementById('drawerClubPartidos');
-  if (partidosClub.length === 0) {
-    contPartidos.innerHTML = `<div class="small py-3 text-center" style="color:var(--text-muted);">Este club aún no tiene partidos registrados.</div>`;
-  } else {
-    contPartidos.innerHTML = partidosClub.map(enc => `
-      <div class="form-row-item">
-        <div class="d-flex flex-column" style="min-width:0;flex:1;">
-          <span class="small fw-bold truncate" style="color:var(--text-main);">
-            ${escapeHtml(enc.equipoLocal?.nombre || '')} vs ${escapeHtml(enc.equipoVisitante?.nombre || '')}
-          </span>
-          <span style="font-size:0.74rem;color:var(--text-muted);">
-            ${enc.jornada ? 'Jornada ' + enc.jornada + ' · ' : ''}${formatearFecha(enc.fecha)}
-          </span>
+  contPartidos.innerHTML = partidosClub.length === 0
+    ? `<div class="small py-3 text-center" style="color:var(--text-muted);">Sin encuentros registrados.</div>`
+    : partidosClub.map(enc => `
+        <div class="flat-list-row">
+          <div style="min-width:0;flex:1;">
+            <div class="small fw-bold truncate" style="color:var(--text-main);">
+              ${escapeHtml(enc.equipoLocal?.nombre || '')} vs ${escapeHtml(enc.equipoVisitante?.nombre || '')}
+            </div>
+            <div style="font-size:0.75rem;color:var(--text-muted);">
+              ${enc.jornada ? 'Jornada ' + enc.jornada + ' · ' : ''}${formatearFecha(enc.fecha)}
+            </div>
+          </div>
+          <span class="score-pill" style="font-size:0.86rem;padding:0.18rem 0.55rem;">${enc.golesLocal} - ${enc.golesVisitante}</span>
         </div>
-        <span class="score-pill" style="font-size:0.86rem;padding:0.2rem 0.6rem;">${enc.golesLocal} - ${enc.golesVisitante}</span>
-      </div>
-    `).join('');
-  }
+      `).join('');
 
   drawerClubBS?.show();
 }
@@ -798,20 +735,20 @@ function irAEncuentrosDeClub(equipoId) {
 }
 
 // =====================================================================
-// 9. ENCUENTROS AGRUPADOS POR JORNADA Y FILTROS
+// 9. ENCUENTROS COMPACTOS AGRUPADOS POR JORNADA
 // =====================================================================
 function actualizarContadoresEstado(lista) {
-  const counts = { TODOS: lista.length, FINALIZADO: 0, EN_JUEGO: 0, PROGRAMADO: 0, SUSPENDIDO: 0 };
+  const c = { TODOS: lista.length, FINALIZADO: 0, EN_JUEGO: 0, PROGRAMADO: 0, SUSPENDIDO: 0 };
   lista.forEach(e => {
     const st = (e.estado || 'FINALIZADO').toUpperCase();
-    if (counts[st] !== undefined) counts[st]++;
+    if (c[st] !== undefined) c[st]++;
   });
-  const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = String(val); };
-  set('cntEstadoTodos', counts.TODOS);
-  set('cntEstadoFinalizado', counts.FINALIZADO);
-  set('cntEstadoEnJuego', counts.EN_JUEGO);
-  set('cntEstadoProgramado', counts.PROGRAMADO);
-  set('cntEstadoSuspendido', counts.SUSPENDIDO);
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = String(v); };
+  set('cntEstadoTodos', c.TODOS);
+  set('cntEstadoFinalizado', c.FINALIZADO);
+  set('cntEstadoEnJuego', c.EN_JUEGO);
+  set('cntEstadoProgramado', c.PROGRAMADO);
+  set('cntEstadoSuspendido', c.SUSPENDIDO);
 }
 
 function aplicarVistaEncuentros() {
@@ -824,24 +761,19 @@ function aplicarVistaEncuentros() {
 function renderizarEncuentros(lista, hayFiltros = false) {
   const container = document.getElementById('listaEncuentrosContainer');
   const empty = document.getElementById('sinEncuentrosMsg');
-  const emptyTitle = document.getElementById('sinEncuentrosTitulo');
-  const emptyDesc = document.getElementById('sinEncuentrosDesc');
   if (!container) return;
   container.innerHTML = '';
 
   if (!lista || lista.length === 0) {
-    if (emptyTitle) emptyTitle.textContent = hayFiltros ? 'Sin partidos para los filtros actuales' : 'No hay partidos registrados';
-    if (emptyDesc) {
-      emptyDesc.textContent = hayFiltros
-        ? 'Ajusta el estado, el club o el rango de fechas para ver otros resultados.'
-        : 'Registra el primer partido para actualizar automáticamente la clasificación.';
-    }
+    document.getElementById('sinEncuentrosTitulo').textContent = hayFiltros ? 'Sin resultados para los filtros aplicados' : 'No hay encuentros registrados';
+    document.getElementById('sinEncuentrosDesc').textContent = hayFiltros
+      ? 'Modifica los criterios o pulsa «Limpiar filtros» para ver todo el calendario.'
+      : 'Registra el primer partido para actualizar la tabla de posiciones.';
     empty?.classList.remove('hidden');
     return;
   }
   empty?.classList.add('hidden');
 
-  // Agrupar por Jornada (descendente)
   const grupos = new Map();
   lista.forEach(enc => {
     const j = enc.jornada || 1;
@@ -849,23 +781,17 @@ function renderizarEncuentros(lista, hayFiltros = false) {
     grupos.get(j).push(enc);
   });
 
-  const jornadasOrdenadas = Array.from(grupos.keys()).sort((a, b) => b - a);
-
-  jornadasOrdenadas.forEach(jornada => {
+  Array.from(grupos.keys()).sort((a, b) => b - a).forEach(jornada => {
     const partidos = grupos.get(jornada);
     const sec = document.createElement('div');
     sec.className = 'jornada-group';
     sec.innerHTML = `
       <div class="jornada-header">
-        <h3 class="jornada-title">
-          <i class="bi bi-flag" style="color:var(--brand-emerald);" aria-hidden="true"></i>
-          <span>Jornada ${jornada}</span>
-        </h3>
-        <span class="season-chip">${pluralizar(partidos.length, 'partido', 'partidos')}</span>
+        <h3 class="jornada-title">Jornada ${jornada}</h3>
+        <span class="small fw-semibold" style="color:var(--text-muted);">${pluralizar(partidos.length, 'partido', 'partidos')}</span>
       </div>
       <div class="matches-grid"></div>
     `;
-
     const grid = sec.querySelector('.matches-grid');
     partidos.forEach(enc => grid.appendChild(crearTarjetaEncuentro(enc)));
     container.appendChild(sec);
@@ -874,7 +800,7 @@ function renderizarEncuentros(lista, hayFiltros = false) {
 
 function crearTarjetaEncuentro(enc) {
   const card = document.createElement('article');
-  card.className = 'app-card app-card-hover match-card';
+  card.className = 'match-row-card';
 
   const locNom = enc.equipoLocal?.nombre || 'Equipo local';
   const visNom = enc.equipoVisitante?.nombre || 'Equipo visitante';
@@ -890,34 +816,25 @@ function crearTarjetaEncuentro(enc) {
   const amV = enc.tarjetasAmarillasVisitante || 0;
   const rojL = enc.tarjetasRojasLocal || 0;
   const rojV = enc.tarjetasRojasVisitante || 0;
-
   const tieneStats = (posL !== 50 || tirL > 0 || tirV > 0 || amL > 0 || amV > 0 || rojL > 0 || rojV > 0);
-  const statsHtml = tieneStats ? `
-    <div class="match-stats-box">
-      <div class="d-flex justify-content-between tabular-nums">
-        <span>Posesión local <strong style="color:var(--text-main);">${posL}%</strong></span>
-        <span>Visitante <strong style="color:var(--text-main);">${posV}%</strong></span>
-      </div>
-      <div class="possession-bar" aria-hidden="true">
-        <div class="possession-local" style="width:${posL}%;"></div>
-        <div class="possession-visit" style="width:${posV}%;"></div>
-      </div>
-      <div class="d-flex justify-content-between flex-wrap gap-2 tabular-nums">
-        <span>Tiros al arco: <strong style="color:var(--text-main);">${tirL} - ${tirV}</strong></span>
-        <span>Amarillas: <strong style="color:var(--text-main);">${amL} - ${amV}</strong>${(rojL + rojV) > 0 ? ` · Rojas: <strong style="color:var(--danger-text);">${rojL} - ${rojV}</strong>` : ''}</span>
-      </div>
+
+  const extraHtml = tieneStats ? `
+    <div class="match-extra-line tabular-nums">
+      <span>Posesión: <strong style="color:var(--text-main);">${posL}% - ${posV}%</strong></span>
+      <span>Tiros: <strong style="color:var(--text-main);">${tirL} - ${tirV}</strong></span>
+      <span>Amarillas: <strong style="color:var(--text-main);">${amL} - ${amV}</strong>${(rojL + rojV) > 0 ? ` &middot; Rojas: <strong style="color:var(--danger-text);">${rojL} - ${rojV}</strong>` : ''}</span>
     </div>
   ` : '';
 
   card.innerHTML = `
-    <div class="match-meta-top">
-      ${renderBadgeEstado(estado)}
-      <span class="tabular-nums fw-medium">
-        <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>${formatearFecha(enc.fecha)}${enc.hora ? ' · ' + escapeHtml(enc.hora) : ''}
-      </span>
+    <div class="match-top-line">
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        ${renderBadgeEstado(estado)}
+        <span class="tabular-nums">${formatearFecha(enc.fecha)}${enc.hora ? ' · ' + escapeHtml(enc.hora) : ''}</span>
+      </div>
+      <span class="small">Jornada ${enc.jornada || 1}</span>
     </div>
 
-    <!-- Marcador Escritorio / Tablet -->
     <div class="match-board-desktop">
       <div class="match-team-side local">
         <span class="match-team-name truncate ${locGana ? 'winner' : ''}" title="${escapeHtml(locNom)}">${escapeHtml(locNom)}</span>
@@ -932,41 +849,40 @@ function crearTarjetaEncuentro(enc) {
       </div>
     </div>
 
-    <!-- Marcador Móvil (nombres completos legibles) -->
     <div class="match-board-mobile">
       <div class="match-mobile-row">
         <div class="d-flex align-items-center gap-2" style="min-width:0;">
           ${avatarEquipo(locNom, 'shield-sm')}
           <span class="match-team-name truncate ${locGana ? 'winner' : ''}">${escapeHtml(locNom)}</span>
         </div>
-        <span class="score-pill" style="font-size:0.95rem;padding:0.2rem 0.65rem;">${enc.golesLocal}</span>
+        <span class="score-pill" style="font-size:0.95rem;padding:0.18rem 0.6rem;">${enc.golesLocal}</span>
       </div>
       <div class="match-mobile-row">
         <div class="d-flex align-items-center gap-2" style="min-width:0;">
           ${avatarEquipo(visNom, 'shield-sm')}
           <span class="match-team-name truncate ${visGana ? 'winner' : ''}">${escapeHtml(visNom)}</span>
         </div>
-        <span class="score-pill" style="font-size:0.95rem;padding:0.2rem 0.65rem;">${enc.golesVisitante}</span>
+        <span class="score-pill" style="font-size:0.95rem;padding:0.18rem 0.6rem;">${enc.golesVisitante}</span>
       </div>
     </div>
 
-    ${statsHtml}
+    ${extraHtml}
 
-    <div class="match-footer">
-      <div class="match-venue">
-        ${enc.estadio ? `<span class="truncate" style="max-width:200px;" title="${escapeHtml(enc.estadio)}"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>${escapeHtml(enc.estadio)}</span>` : ''}
-        ${enc.arbitro ? `<span class="truncate" style="max-width:150px;" title="Árbitro: ${escapeHtml(enc.arbitro)}"><i class="bi bi-person me-1" aria-hidden="true"></i>${escapeHtml(enc.arbitro)}</span>` : ''}
+    <div class="match-bottom-line">
+      <div class="d-flex align-items-center gap-3 flex-wrap" style="min-width:0;">
+        ${enc.estadio ? `<span class="truncate" style="max-width:190px;" title="${escapeHtml(enc.estadio)}"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>${escapeHtml(enc.estadio)}</span>` : ''}
+        ${enc.arbitro ? `<span class="truncate" style="max-width:140px;" title="Árbitro: ${escapeHtml(enc.arbitro)}"><i class="bi bi-person me-1" aria-hidden="true"></i>${escapeHtml(enc.arbitro)}</span>` : ''}
       </div>
       <div class="d-flex align-items-center gap-2 ms-auto">
         <button type="button" data-action="edit-encuentro" data-id="${enc.id}"
                 class="btn-app btn-app-secondary btn-app-sm"
                 aria-label="Editar ${escapeHtml(locNom)} contra ${escapeHtml(visNom)}">
-          <i class="bi bi-pencil" aria-hidden="true"></i><span>Editar</span>
+          <span>Editar</span>
         </button>
         <button type="button" data-action="delete-encuentro" data-id="${enc.id}"
                 class="btn-app btn-app-danger-soft btn-app-sm"
                 aria-label="Eliminar ${escapeHtml(locNom)} contra ${escapeHtml(visNom)}">
-          <i class="bi bi-trash3" aria-hidden="true"></i><span>Eliminar</span>
+          <span>Eliminar</span>
         </button>
       </div>
     </div>
@@ -976,13 +892,13 @@ function crearTarjetaEncuentro(enc) {
 
 function renderBadgeEstado(estado) {
   if (estado === 'FINALIZADO') return `<span class="match-badge match-badge-finalizado">Finalizado</span>`;
-  if (estado === 'EN_JUEGO') return `<span class="match-badge match-badge-envivo">● En juego</span>`;
+  if (estado === 'EN_JUEGO')   return `<span class="match-badge match-badge-enjuego">En juego</span>`;
   if (estado === 'PROGRAMADO') return `<span class="match-badge match-badge-programado">Programado</span>`;
   return `<span class="match-badge match-badge-suspendido">Suspendido</span>`;
 }
 
 // =====================================================================
-// 10. DIRECTORIO DE EQUIPOS ENRIQUECIDO
+// 10. DIRECTORIO DE EQUIPOS (COMPACTO + CUADRÍCULA / LISTA)
 // =====================================================================
 function renderizarEquipos(lista, esBusqueda = false) {
   const container = document.getElementById('listaEquiposContainer');
@@ -993,62 +909,52 @@ function renderizarEquipos(lista, esBusqueda = false) {
 
   if (counter) {
     counter.textContent = esBusqueda
-      ? `Mostrando ${lista.length} de ${equiposCache.length} clubes`
-      : `${pluralizar(lista.length, 'club inscrito', 'clubes inscritos')}`;
+      ? `Mostrando ${lista.length} de ${equiposCache.length}`
+      : pluralizar(lista.length, 'equipo', 'equipos');
   }
 
   if (!lista || lista.length === 0) {
     document.getElementById('sinEquiposTitulo').textContent = esBusqueda ? 'Sin coincidencias' : 'No hay equipos registrados';
     document.getElementById('sinEquiposDesc').textContent = esBusqueda
-      ? 'No encontramos ningún club con ese término. Prueba con otro nombre o ciudad.'
-      : 'Agrega al menos dos clubes para poder registrar partidos.';
+      ? 'No encontramos ningún equipo con ese término de búsqueda.'
+      : 'Agrega al menos dos equipos para poder registrar partidos.';
     empty?.classList.remove('hidden');
     return;
   }
   empty?.classList.add('hidden');
 
   lista.forEach(equipo => {
-    const pos = tablaPosicionesCache.find(p => p.equipoId === equipo.id);
-    const rankHtml = pos
-      ? `<span class="club-rank-pill tabular-nums">#${pos.posicion} &middot; ${pluralizar(pos.puntos, 'pto', 'pts')}</span>`
-      : `<span class="club-rank-pill">Nuevo</span>`;
-
     const card = document.createElement('article');
-    card.className = 'app-card app-card-hover club-card';
+    card.className = 'club-card-compact';
     card.innerHTML = `
-      <div class="club-card-accent" style="background: ${colorClub(equipo.nombre)};"></div>
-      <div class="club-card-body">
-        <div class="club-card-top">
-          ${avatarEquipo(equipo.nombre, 'shield-lg')}
-          ${rankHtml}
-        </div>
-        <div style="min-width:0;">
-          <h3 class="fs-6 fw-bold mb-1 truncate" style="color:var(--text-main);" title="${escapeHtml(equipo.nombre)}">
+      <div class="club-card-main">
+        ${avatarEquipo(equipo.nombre, 'shield-lg')}
+        <div style="min-width:0;flex:1;">
+          <h3 class="fs-6 fw-bold mb-0 truncate" style="color:var(--text-main);" title="${escapeHtml(equipo.nombre)}">
             ${escapeHtml(equipo.nombre)}
           </h3>
-          <div class="small d-flex align-items-center gap-1 mb-1" style="color:var(--text-secondary);">
-            <i class="bi bi-geo-alt" aria-hidden="true"></i>
-            <span class="truncate">${escapeHtml(equipo.ciudad)}</span>
+          <div class="small truncate" style="color:var(--text-secondary);">
+            ${escapeHtml(equipo.ciudad)}
           </div>
-          <div class="small d-flex align-items-center gap-1" style="color:var(--text-muted);">
-            <i class="bi bi-building" aria-hidden="true"></i>
-            <span class="truncate">${escapeHtml(equipo.estadio || 'Sin estadio asignado')}</span>
+          <div class="small truncate" style="color:var(--text-muted);" title="Estadio principal">
+            ${escapeHtml(equipo.estadio || 'Sin estadio registrado')}
           </div>
         </div>
       </div>
-      <div class="club-card-footer">
+
+      <div class="club-card-actions">
         <button type="button" data-action="ver-partidos-equipo" data-id="${equipo.id}"
                 class="btn-app btn-app-secondary btn-app-sm">
-          <i class="bi bi-calendar3" aria-hidden="true"></i><span>Partidos</span>
+          <span>Partidos</span>
         </button>
         <div class="d-flex align-items-center gap-2">
           <button type="button" data-action="edit-equipo" data-id="${equipo.id}"
                   class="btn-app btn-app-secondary btn-app-sm" aria-label="Editar ${escapeHtml(equipo.nombre)}">
-            <i class="bi bi-pencil" aria-hidden="true"></i><span>Editar</span>
+            <span>Editar</span>
           </button>
           <button type="button" data-action="delete-equipo" data-id="${equipo.id}"
                   class="btn-app btn-app-danger-soft btn-app-sm" aria-label="Eliminar ${escapeHtml(equipo.nombre)}">
-            <i class="bi bi-trash3" aria-hidden="true"></i>
+            <span>Eliminar</span>
           </button>
         </div>
       </div>
@@ -1058,7 +964,7 @@ function renderizarEquipos(lista, esBusqueda = false) {
 }
 
 // =====================================================================
-// 11. DASHBOARD DEPORTIVO (GRÁFICO HORIZONTAL SIN RECORTES + ÚLTIMOS)
+// 11. DASHBOARD Y ESTADÍSTICAS
 // =====================================================================
 async function cargarDashboardSilencioso() {
   try {
@@ -1080,7 +986,7 @@ async function cargarDashboardSilencioso() {
       renderizarCardsRachas(stats);
     }
   } catch (err) {
-    console.warn('[LigaFutbol] Sincronización de estadísticas:', err);
+    console.warn('[Liga1] Sincronización silenciosa de estadísticas:', err);
   }
 }
 
@@ -1120,20 +1026,20 @@ function actualizarMetricasDashboard(resumen) {
   const golesDef = resumen.golesRecibidosMejorDefensa ?? 0;
 
   document.getElementById('statTotalPartidos').textContent = String(partidos);
-  document.getElementById('statPartidosFoot').textContent = partidos === 1 ? 'Encuentro computado' : 'Encuentros computados';
+  document.getElementById('statPartidosFoot').textContent = partidos === 1 ? 'Partido computado' : 'Partidos computados';
   document.getElementById('statTotalGoles').textContent = String(goles);
   document.getElementById('statPromedioGoles').textContent = Number(resumen.promedioGolesPorPartido ?? 0).toFixed(2);
 
   document.getElementById('statEquipoGoleador').textContent = goleador;
   document.getElementById('statEquipoGoleador').setAttribute('title', goleador);
   document.getElementById('statEscudoGoleador').innerHTML = goleador !== 'Sin datos' && goleador !== 'N/A'
-    ? avatarEquipo(goleador, 'shield-sm') : '';
+    ? avatarEquipo(goleador, 'shield-xs') : '';
   document.getElementById('statGolesLider').textContent = pluralizar(golesLider, 'gol a favor', 'goles a favor');
 
   document.getElementById('statMejorDefensa').textContent = defensa;
   document.getElementById('statMejorDefensa').setAttribute('title', defensa);
   document.getElementById('statEscudoDefensa').innerHTML = defensa !== 'Sin datos' && defensa !== 'N/A'
-    ? avatarEquipo(defensa, 'shield-sm') : '';
+    ? avatarEquipo(defensa, 'shield-xs') : '';
   document.getElementById('statGolesDefensa').textContent = pluralizar(golesDef, 'gol recibido', 'goles recibidos');
 }
 
@@ -1158,17 +1064,15 @@ function renderGraficoPrincipal() {
   }
   cont?.classList.remove('hidden');
   vacio?.classList.add('hidden');
-
-  // Altura dinámica según cantidad de clubes -> CERO etiquetas cortadas jamás
-  cont.style.height = `${Math.max(290, lista.length * 54)}px`;
+  cont.style.height = `${Math.max(270, lista.length * 50)}px`;
 
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-  const colorMain = isDark ? '#10b981' : '#059669';
+  const colorMain = isDark ? '#10b981' : '#0f4c3a';
   const colorAlt = isDark ? '#64748b' : '#94a3b8';
   const colorPts = isDark ? '#60a5fa' : '#1d4ed8';
-  const gridColor = isDark ? '#24324a' : '#e2e8f0';
+  const gridColor = isDark ? '#2b3a55' : '#e2e8f0';
   const labelColor = isDark ? '#cbd5e1' : '#334155';
-  const tooltipBg = isDark ? '#1e2b42' : '#0f172a';
+  const tooltipBg = isDark ? '#24324a' : '#0f172a';
 
   const getGF = (e) => e.GF ?? e.gf ?? 0;
   const getGC = (e) => e.GC ?? e.gc ?? 0;
@@ -1177,72 +1081,41 @@ function renderGraficoPrincipal() {
   let ordenados;
   let datasets;
   if (modoGraficoActual === 'puntos') {
-    if (titulo) titulo.textContent = 'Puntos Acumulados por Club';
-    if (subtitulo) subtitulo.textContent = 'Clasificación visual de puntaje total en la temporada';
+    if (titulo) titulo.textContent = 'Puntos acumulados por equipo';
+    if (subtitulo) subtitulo.textContent = 'Ordenado de mayor a menor puntaje en el torneo';
     ordenados = [...lista].sort((a, b) => getPts(b) - getPts(a));
-    datasets = [{
-      label: 'Puntos',
-      data: ordenados.map(getPts),
-      backgroundColor: colorPts,
-      borderRadius: 6,
-      barThickness: 20
-    }];
+    datasets = [{ label: 'Puntos', data: ordenados.map(getPts), backgroundColor: colorPts, borderRadius: 4, barThickness: 18 }];
   } else {
-    if (titulo) titulo.textContent = 'Comparativa de Goles por Club';
-    if (subtitulo) subtitulo.textContent = 'Goles a favor frente a goles recibidos en el torneo actual';
+    if (titulo) titulo.textContent = 'Comparativa de goles a favor y en contra por equipo';
+    if (subtitulo) subtitulo.textContent = 'Ordenado de mayor a menor cantidad de goles anotados';
     ordenados = [...lista].sort((a, b) => getGF(b) - getGF(a));
     datasets = [
-      { label: 'Goles a favor', data: ordenados.map(getGF), backgroundColor: colorMain, borderRadius: 5, barThickness: 14 },
-      { label: 'Goles en contra', data: ordenados.map(getGC), backgroundColor: colorAlt, borderRadius: 5, barThickness: 14 }
+      { label: 'Goles a favor', data: ordenados.map(getGF), backgroundColor: colorMain, borderRadius: 4, barThickness: 13 },
+      { label: 'Goles en contra', data: ordenados.map(getGC), backgroundColor: colorAlt, borderRadius: 4, barThickness: 13 }
     ];
   }
 
   graficoPrincipalChart = new Chart(canvas.getContext('2d'), {
     type: 'bar',
-    data: {
-      labels: ordenados.map(e => e.equipoNombre),
-      datasets
-    },
+    data: { labels: ordenados.map(e => e.equipoNombre), datasets },
     options: {
       indexAxis: 'y',
       responsive: true,
       maintainAspectRatio: false,
-      animation: prefersReducedMotion() ? false : { duration: 350 },
+      animation: prefersReducedMotion() ? false : { duration: 300 },
       layout: { padding: { top: 4, right: 16, bottom: 8, left: 4 } },
       interaction: { mode: 'index', intersect: false },
       plugins: {
         legend: {
           position: 'top',
           align: 'end',
-          labels: {
-            boxWidth: 12,
-            boxHeight: 12,
-            color: labelColor,
-            font: { family: '"Plus Jakarta Sans", sans-serif', size: 12, weight: '600' }
-          }
+          labels: { boxWidth: 12, boxHeight: 12, color: labelColor, font: { family: '"Plus Jakarta Sans", sans-serif', size: 12, weight: '600' } }
         },
-        tooltip: {
-          backgroundColor: tooltipBg,
-          titleColor: '#f8fafc',
-          bodyColor: '#e2e8f0',
-          padding: 10,
-          cornerRadius: 8
-        }
+        tooltip: { backgroundColor: tooltipBg, titleColor: '#f8fafc', bodyColor: '#e2e8f0', padding: 10, cornerRadius: 6 }
       },
       scales: {
-        x: {
-          beginAtZero: true,
-          grid: { color: gridColor },
-          ticks: { stepSize: 1, color: labelColor, font: { family: '"Plus Jakarta Sans", sans-serif', size: 11 } }
-        },
-        y: {
-          grid: { display: false },
-          ticks: {
-            color: labelColor,
-            autoSkip: false,
-            font: { family: '"Plus Jakarta Sans", sans-serif', size: 12, weight: '600' }
-          }
-        }
+        x: { beginAtZero: true, grid: { color: gridColor }, ticks: { stepSize: 1, color: labelColor, font: { size: 11 } } },
+        y: { grid: { display: false }, ticks: { color: labelColor, autoSkip: false, font: { family: '"Plus Jakarta Sans", sans-serif', size: 12, weight: '600' } } }
       }
     }
   });
@@ -1254,22 +1127,21 @@ function renderizarCardsRachas(listaStats) {
   cont.innerHTML = '';
 
   if (!listaStats || listaStats.length === 0) {
-    cont.innerHTML = `<div class="small text-center py-4" style="color:var(--text-muted);">Sin información de clubes aún.</div>`;
+    cont.innerHTML = `<div class="small text-center py-4" style="color:var(--text-muted);">Sin información de equipos aún.</div>`;
     return;
   }
 
-  const ordenados = [...listaStats].sort((a, b) => (b.puntos ?? 0) - (a.puntos ?? 0));
-  ordenados.forEach(item => {
+  [...listaStats].sort((a, b) => (b.puntos ?? 0) - (a.puntos ?? 0)).forEach(item => {
     const racha = item.racha || [];
     const row = document.createElement('div');
-    row.className = 'form-row-item';
+    row.className = 'flat-list-row';
     row.innerHTML = `
       <div class="d-flex align-items-center gap-2" style="min-width:0;flex:1;">
         ${avatarEquipo(item.equipoNombre, 'shield-sm')}
         <div style="min-width:0;">
           <div class="small fw-bold truncate" style="color:var(--text-main);">${escapeHtml(item.equipoNombre)}</div>
-          <div style="font-size:0.75rem;color:var(--text-muted);" class="tabular-nums">
-            ${item.PJ ?? 0} PJ &bull; <strong style="color:var(--text-main);">${pluralizar(item.puntos ?? 0, 'pto', 'pts')}</strong>
+          <div style="font-size:0.76rem;color:var(--text-muted);" class="tabular-nums">
+            ${item.PJ ?? 0} PJ &middot; <strong style="color:var(--text-main);">${pluralizar(item.puntos ?? 0, 'pto', 'pts')}</strong>
           </div>
         </div>
       </div>
@@ -1285,7 +1157,7 @@ function renderUltimosResultados(lista) {
   cont.innerHTML = '';
 
   if (!lista || lista.length === 0) {
-    cont.innerHTML = `<div class="small text-center py-4" style="color:var(--text-muted);">Aún no se han disputado partidos.</div>`;
+    cont.innerHTML = `<div class="small text-center py-4" style="color:var(--text-muted);">Aún no hay encuentros registrados.</div>`;
     return;
   }
 
@@ -1293,17 +1165,17 @@ function renderUltimosResultados(lista) {
     const loc = enc.equipoLocal?.nombre || 'Local';
     const vis = enc.equipoVisitante?.nombre || 'Visitante';
     const row = document.createElement('div');
-    row.className = 'form-row-item';
+    row.className = 'flat-list-row';
     row.innerHTML = `
-      <div class="d-flex flex-column" style="min-width:0;flex:1;">
+      <div style="min-width:0;flex:1;">
         <div class="small fw-bold truncate" style="color:var(--text-main);" title="${escapeHtml(loc)} vs ${escapeHtml(vis)}">
           ${escapeHtml(loc)} <span style="color:var(--text-muted);font-weight:500;">vs</span> ${escapeHtml(vis)}
         </div>
-        <span style="font-size:0.74rem;color:var(--text-muted);" class="tabular-nums">
+        <div style="font-size:0.75rem;color:var(--text-muted);" class="tabular-nums">
           ${enc.jornada ? 'Jornada ' + enc.jornada + ' · ' : ''}${formatearFecha(enc.fecha)}
-        </span>
+        </div>
       </div>
-      <span class="score-pill" style="font-size:0.88rem;padding:0.2rem 0.65rem;">${enc.golesLocal} - ${enc.golesVisitante}</span>
+      <span class="score-pill" style="font-size:0.88rem;padding:0.18rem 0.6rem;">${enc.golesLocal} - ${enc.golesVisitante}</span>
     `;
     cont.appendChild(row);
   });
@@ -1319,7 +1191,7 @@ function poblarSelectsEquipos(equipos, selectedLocalId = null, selectedVisitante
 
   if (selFiltro) {
     const cur = selFiltro.value;
-    selFiltro.innerHTML = '<option value="">Todos los clubes</option>';
+    selFiltro.innerHTML = '<option value="">Todos los equipos</option>';
     equipos.forEach(eq => {
       const opt = document.createElement('option');
       opt.value = eq.id;
@@ -1329,23 +1201,22 @@ function poblarSelectsEquipos(equipos, selectedLocalId = null, selectedVisitante
     });
   }
 
-  const llenar = (selectEl, placeholder, selectedId) => {
-    if (!selectEl) return;
-    selectEl.innerHTML = `<option value="" disabled ${selectedId ? '' : 'selected'}>${placeholder}</option>`;
+  const llenar = (el, placeholder, selectedId) => {
+    if (!el) return;
+    el.innerHTML = `<option value="" disabled ${selectedId ? '' : 'selected'}>${placeholder}</option>`;
     equipos.forEach(eq => {
       const opt = document.createElement('option');
       opt.value = eq.id;
       opt.textContent = `${eq.nombre} (${eq.ciudad})`;
       if (selectedId && String(selectedId) === String(eq.id)) opt.selected = true;
-      selectEl.appendChild(opt);
+      el.appendChild(opt);
     });
   };
 
-  llenar(selLocal, 'Selecciona el club local...', selectedLocalId);
-  llenar(selVis, 'Selecciona el club visitante...', selectedVisitanteId);
+  llenar(selLocal, 'Selecciona el equipo local...', selectedLocalId);
+  llenar(selVis, 'Selecciona el equipo visitante...', selectedVisitanteId);
   sincronizarOpcionesRivales();
   actualizarComboboxEstadios(selectedEstadio);
-  actualizarPreviewEncuentro();
 }
 
 function sincronizarOpcionesRivales() {
@@ -1355,39 +1226,8 @@ function sincronizarOpcionesRivales() {
 
   const locVal = selLocal.value;
   const visVal = selVis.value;
-
-  Array.from(selVis.options).forEach(opt => {
-    if (!opt.value) return;
-    opt.disabled = Boolean(locVal && opt.value === locVal);
-  });
-  Array.from(selLocal.options).forEach(opt => {
-    if (!opt.value) return;
-    opt.disabled = Boolean(visVal && opt.value === visVal);
-  });
-}
-
-function actualizarPreviewEncuentro() {
-  const locId = document.getElementById('selectEquipoLocal')?.value;
-  const visId = document.getElementById('selectEquipoVisitante')?.value;
-  const gl = document.getElementById('golesLocal')?.value;
-  const gv = document.getElementById('golesVisitante')?.value;
-
-  const locEq = equiposCache.find(e => String(e.id) === String(locId));
-  const visEq = equiposCache.find(e => String(e.id) === String(visId));
-
-  document.getElementById('previewLocalNombre').textContent = locEq?.nombre || 'Club local';
-  document.getElementById('previewVisitanteNombre').textContent = visEq?.nombre || 'Club visitante';
-  document.getElementById('previewLocalEscudo').innerHTML = locEq ? avatarEquipo(locEq.nombre, 'shield-sm') : '';
-  document.getElementById('previewVisitanteEscudo').innerHTML = visEq ? avatarEquipo(visEq.nombre, 'shield-sm') : '';
-  document.getElementById('previewMarcador').innerHTML = `${gl === '' ? '0' : escapeHtml(gl)} &ndash; ${gv === '' ? '0' : escapeHtml(gv)}`;
-}
-
-function actualizarPreviewEquipo() {
-  const nom = (document.getElementById('equipoNombre')?.value || '').trim() || 'Nuevo Club';
-  const ciu = (document.getElementById('equipoCiudad')?.value || '').trim() || 'Ciudad sede';
-  document.getElementById('previewEscudoEquipo').innerHTML = avatarEquipo(nom, 'shield-md');
-  document.getElementById('previewNombreEquipo').textContent = nom;
-  document.getElementById('previewCiudadEquipo').textContent = ciu;
+  Array.from(selVis.options).forEach(opt => { if (opt.value) opt.disabled = Boolean(locVal && opt.value === locVal); });
+  Array.from(selLocal.options).forEach(opt => { if (opt.value) opt.disabled = Boolean(visVal && opt.value === visVal); });
 }
 
 function actualizarComboboxEstadios(selectedEstadio = null, esExcepcionForzada = false) {
@@ -1408,7 +1248,6 @@ function actualizarComboboxEstadios(selectedEstadio = null, esExcepcionForzada =
 
   selEstadio.innerHTML = '<option value="" disabled selected>Selecciona un estadio...</option>';
   let matched = false;
-
   setEst.forEach(est => {
     const opt = document.createElement('option');
     opt.value = est;
@@ -1437,7 +1276,7 @@ function actualizarComboboxEstadios(selectedEstadio = null, esExcepcionForzada =
   const esExc = esExcepcionForzada || (selectedEstadio && localEq && selectedEstadio !== localEq.estadio);
   selEstadio.disabled = !esExc;
   if (btnToggle) btnToggle.textContent = esExc ? 'Usar sede local' : 'Cambiar sede';
-  if (ayuda) ayuda.textContent = esExc ? 'Puedes elegir otra sede o escribir un estadio alterno.' : 'Se asigna automáticamente según el club local.';
+  if (ayuda) ayuda.textContent = esExc ? 'Puedes elegir otra sede o escribir un estadio alterno.' : 'Se asigna según el equipo local.';
 }
 
 function mostrarErrorCampo(inputId, errId, msg) {
@@ -1445,7 +1284,10 @@ function mostrarErrorCampo(inputId, errId, msg) {
   const err = document.getElementById(errId);
   input?.classList.add('is-invalid');
   input?.setAttribute('aria-invalid', 'true');
-  if (err) { err.textContent = msg; err.classList.add('visible'); }
+  if (err) {
+    err.innerHTML = `<i class="bi bi-exclamation-circle" aria-hidden="true"></i><span>${escapeHtml(msg)}</span>`;
+    err.classList.add('visible');
+  }
 }
 
 function limpiarErrorCampo(inputId, errId) {
@@ -1453,7 +1295,7 @@ function limpiarErrorCampo(inputId, errId) {
   const err = document.getElementById(errId);
   input?.classList.remove('is-invalid');
   input?.removeAttribute('aria-invalid');
-  if (err) { err.textContent = ''; err.classList.remove('visible'); }
+  if (err) { err.innerHTML = ''; err.classList.remove('visible'); }
 }
 
 function validarCampoEquipo(inputId) {
@@ -1461,8 +1303,8 @@ function validarCampoEquipo(inputId) {
   const val = (document.getElementById(inputId)?.value || '').trim();
   if (val.length < 2) {
     mostrarErrorCampo(inputId, errId, inputId === 'equipoNombre'
-      ? 'Ingresa el nombre del club (mínimo 2 caracteres).'
-      : 'Ingresa la ciudad sede (mínimo 2 caracteres).');
+      ? 'Ingresa el nombre del equipo (mínimo 2 caracteres).'
+      : 'Ingresa la ciudad (mínimo 2 caracteres).');
     return false;
   }
   limpiarErrorCampo(inputId, errId);
@@ -1482,7 +1324,7 @@ function validarSeleccionEquipos() {
 
   if (loc && vis && loc === vis) {
     alerta?.classList.remove('hidden');
-    mostrarErrorCampo('selectEquipoVisitante', 'errEquipoVisitante', 'Debe ser distinto al equipo local.');
+    mostrarErrorCampo('selectEquipoVisitante', 'errEquipoVisitante', 'El visitante debe ser distinto al local.');
     return false;
   }
   alerta?.classList.add('hidden');
@@ -1491,7 +1333,7 @@ function validarSeleccionEquipos() {
 
 function validarCampoFecha() {
   if (!document.getElementById('encuentroFecha')?.value) {
-    mostrarErrorCampo('encuentroFecha', 'errEncuentroFecha', 'Selecciona la fecha del partido.');
+    mostrarErrorCampo('encuentroFecha', 'errEncuentroFecha', 'Selecciona la fecha del encuentro.');
     return false;
   }
   limpiarErrorCampo('encuentroFecha', 'errEncuentroFecha');
@@ -1502,7 +1344,7 @@ function validarCampoGoles(inputId, errId) {
   const raw = document.getElementById(inputId)?.value;
   const num = Number(raw);
   if (raw === '' || isNaN(num) || !Number.isInteger(num) || num < 0) {
-    mostrarErrorCampo(inputId, errId, 'Ingresa un entero igual o mayor a 0.');
+    mostrarErrorCampo(inputId, errId, 'Ingresa un número entero mayor o igual a 0.');
     return false;
   }
   limpiarErrorCampo(inputId, errId);
@@ -1513,11 +1355,10 @@ function validarCampoGoles(inputId, errId) {
 function abrirModalNuevoEquipo() {
   document.getElementById('formEquipo')?.reset();
   document.getElementById('equipoId').value = '';
-  document.getElementById('modalEquipoTitulo').textContent = 'Agregar Equipo';
+  document.getElementById('modalEquipoTitulo').textContent = 'Agregar equipo';
   limpiarErrorCampo('equipoNombre', 'errEquipoNombre');
   limpiarErrorCampo('equipoCiudad', 'errEquipoCiudad');
   ocultarBannerError('alertaErrorEquipo');
-  actualizarPreviewEquipo();
   modalEquipoBS?.show();
   setTimeout(() => document.getElementById('equipoNombre')?.focus(), 180);
 }
@@ -1525,17 +1366,16 @@ function abrirModalNuevoEquipo() {
 async function prepararEdicionEquipo(id) {
   try {
     const res = await fetchConTimeout(API.equipos.obtenerPorId(id));
-    if (!res.ok) throw await extraerErrorAmigable(res, 'obtener el club');
+    if (!res.ok) throw await extraerErrorAmigable(res, 'obtener el equipo');
     const eq = await res.json();
     document.getElementById('equipoId').value = eq.id;
     document.getElementById('equipoNombre').value = eq.nombre || '';
     document.getElementById('equipoCiudad').value = eq.ciudad || '';
     document.getElementById('equipoEstadio').value = eq.estadio || '';
-    document.getElementById('modalEquipoTitulo').textContent = 'Editar Equipo';
+    document.getElementById('modalEquipoTitulo').textContent = 'Editar equipo';
     limpiarErrorCampo('equipoNombre', 'errEquipoNombre');
     limpiarErrorCampo('equipoCiudad', 'errEquipoCiudad');
     ocultarBannerError('alertaErrorEquipo');
-    actualizarPreviewEquipo();
     modalEquipoBS?.show();
   } catch (err) {
     mostrarToast(err.message, 'error');
@@ -1567,25 +1407,25 @@ async function manejarSubmitEquipo(e) {
     });
     if (!res.ok) throw await extraerErrorAmigable(res, esEdicion ? 'actualizar el equipo' : 'registrar el equipo');
     modalEquipoBS?.hide();
-    mostrarToast(esEdicion ? 'Equipo actualizado correctamente.' : 'Equipo registrado correctamente.', 'success');
+    mostrarToast(esEdicion ? 'Equipo actualizado correctamente.' : 'Equipo agregado correctamente.', 'success');
     await cargarTodosLosDatos();
   } catch (err) {
     mostrarBannerError('alertaErrorEquipo', 'alertaErrorEquipoTexto', err.message);
   } finally {
-    setBotonCargando(btn, false, 'Guardar Equipo');
+    setBotonCargando(btn, false, 'Guardar equipo');
   }
 }
 
 function confirmarEliminarEquipo(id, nombre) {
   const nPartidos = encuentrosCache.filter(e => e.equipoLocal?.id === id || e.equipoVisitante?.id === id).length;
   const msg = nPartidos > 0
-    ? `Este club figura en ${pluralizar(nPartidos, 'partido registrado', 'partidos registrados')}. Si confirmas, se eliminará del directorio.`
-    : 'Esta acción eliminará el club y no se puede deshacer.';
+    ? `Este equipo participa en ${pluralizar(nPartidos, 'partido registrado', 'partidos registrados')}. Si confirmas, se eliminará del directorio.`
+    : 'Esta acción eliminará el equipo y no se puede deshacer.';
 
-  mostrarConfirmacionEliminar(`¿Eliminar "${nombre}"?`, msg, async () => {
+  mostrarConfirmacionEliminar(`¿Eliminar «${nombre}»?`, msg, async () => {
     const res = await fetchConTimeout(API.equipos.eliminar(id), { method: 'DELETE' });
-    if (!res.ok) { mostrarToast((await extraerErrorAmigable(res, 'eliminar el club')).message, 'error'); return; }
-    mostrarToast(`Equipo "${nombre}" eliminado.`, 'success');
+    if (!res.ok) { mostrarToast((await extraerErrorAmigable(res, 'eliminar el equipo')).message, 'error'); return; }
+    mostrarToast(`Equipo «${nombre}» eliminado.`, 'success');
     await cargarTodosLosDatos();
   });
 }
@@ -1593,20 +1433,20 @@ function confirmarEliminarEquipo(id, nombre) {
 // ── CRUD ENCUENTROS ────────────────────────────────────────────────────
 function abrirModalNuevoEncuentro() {
   if (equiposCache.length < 2) {
-    mostrarToast('Necesitas al menos 2 clubes registrados para programar un partido.', 'warning');
+    mostrarToast('Necesitas al menos 2 equipos registrados para crear un partido.', 'warning');
     abrirModalNuevoEquipo();
     return;
   }
   document.getElementById('formEncuentro')?.reset();
   document.getElementById('encuentroId').value = '';
-  document.getElementById('modalEncuentroTitulo').textContent = 'Registrar Partido';
+  document.getElementById('modalEncuentroTitulo').textContent = 'Registrar partido';
   limpiarErroresModalEncuentro();
 
   document.getElementById('encuentroFecha').value = new Date().toISOString().split('T')[0];
   document.getElementById('encuentroHora').value = '15:30';
   document.getElementById('encuentroJornada').value = Math.max(1, Math.floor(encuentrosCache.length / 2) + 1);
   document.getElementById('encuentroEstado').value = 'FINALIZADO';
-  document.getElementById('encuentroArbitro').value = 'Diego Haro';
+  document.getElementById('encuentroArbitro').value = '';
   document.getElementById('golesLocal').value = 0;
   document.getElementById('golesVisitante').value = 0;
   document.getElementById('posesionLocal').value = 50;
@@ -1627,7 +1467,7 @@ async function prepararEdicionEncuentro(id) {
 
     limpiarErroresModalEncuentro();
     document.getElementById('encuentroId').value = enc.id;
-    document.getElementById('modalEncuentroTitulo').textContent = 'Editar Partido';
+    document.getElementById('modalEncuentroTitulo').textContent = 'Editar partido';
     document.getElementById('golesLocal').value = enc.golesLocal ?? 0;
     document.getElementById('golesVisitante').value = enc.golesVisitante ?? 0;
     document.getElementById('encuentroFecha').value = enc.fecha || '';
@@ -1645,10 +1485,10 @@ async function prepararEdicionEncuentro(id) {
     document.getElementById('tirosVisitante').value = enc.tirosVisitante ?? 0;
     document.getElementById('posesionVisitante').value = enc.posesionVisitante ?? 50;
 
-    const tieneStats = (enc.tarjetasAmarillasLocal > 0 || enc.tarjetasRojasLocal > 0 ||
+    const tieneExtra = (enc.tarjetasAmarillasLocal > 0 || enc.tarjetasRojasLocal > 0 ||
       enc.tarjetasAmarillasVisitante > 0 || enc.tarjetasRojasVisitante > 0 ||
       enc.tirosLocal > 0 || enc.tirosVisitante > 0 || (enc.posesionLocal != null && enc.posesionLocal !== 50));
-    document.getElementById('acordeonStatsPartido').open = Boolean(tieneStats);
+    document.getElementById('acordeonStatsPartido').open = Boolean(tieneExtra);
 
     poblarSelectsEquipos(equiposCache, enc.equipoLocal?.id, enc.equipoVisitante?.id, enc.estadio);
     actualizarResumenStatsOpcionales();
@@ -1659,10 +1499,15 @@ async function prepararEdicionEncuentro(id) {
 }
 
 function limpiarErroresModalEncuentro() {
-  ['selectEquipoLocal', 'selectEquipoVisitante', 'encuentroFecha', 'golesLocal', 'golesVisitante', 'encuentroEstadioCustom'].forEach((id, i) => {
-    const errs = ['errEquipoLocal', 'errEquipoVisitante', 'errEncuentroFecha', 'errGolesLocal', 'errGolesVisitante', 'errEstadioCustom'];
-    limpiarErrorCampo(id, errs[i]);
-  });
+  const pares = [
+    ['selectEquipoLocal', 'errEquipoLocal'],
+    ['selectEquipoVisitante', 'errEquipoVisitante'],
+    ['encuentroFecha', 'errEncuentroFecha'],
+    ['golesLocal', 'errGolesLocal'],
+    ['golesVisitante', 'errGolesVisitante'],
+    ['encuentroEstadioCustom', 'errEstadioCustom']
+  ];
+  pares.forEach(([inId, erId]) => limpiarErrorCampo(inId, erId));
   document.getElementById('alertaMismoEquipo')?.classList.add('hidden');
   ocultarBannerError('alertaErrorEncuentro');
 }
@@ -1676,7 +1521,7 @@ function actualizarResumenStatsOpcionales() {
     + (parseInt(document.getElementById('amarillasVisitante')?.value, 10) || 0) + (parseInt(document.getElementById('rojasVisitante')?.value, 10) || 0);
   el.textContent = (t > 0 || tarj > 0 || (!isNaN(pL) && pL !== 50))
     ? `Posesión ${isNaN(pL) ? 50 : pL}% · ${t} tiros · ${tarj} tarjetas`
-    : 'Posesión, tiros y tarjetas';
+    : 'Estadio, árbitro, posesión, tarjetas y tiros';
 }
 
 async function manejarSubmitEncuentro(e) {
@@ -1741,7 +1586,7 @@ async function manejarSubmitEncuentro(e) {
   } catch (err) {
     mostrarBannerError('alertaErrorEncuentro', 'alertaErrorEncuentroTexto', err.message);
   } finally {
-    setBotonCargando(btn, false, 'Guardar Partido');
+    setBotonCargando(btn, false, 'Guardar partido');
   }
 }
 
@@ -1753,13 +1598,13 @@ function confirmarEliminarEncuentro(id) {
   mostrarConfirmacionEliminar(titulo, 'Se eliminará el resultado y se recalculará la tabla de posiciones.', async () => {
     const res = await fetchConTimeout(API.encuentros.eliminar(id), { method: 'DELETE' });
     if (!res.ok) { mostrarToast((await extraerErrorAmigable(res, 'eliminar el partido')).message, 'error'); return; }
-    mostrarToast('Partido eliminado correctamente.', 'success');
+    mostrarToast('Partido eliminado.', 'success');
     await cargarTodosLosDatos();
   });
 }
 
 // =====================================================================
-// 13. FILTROS DE BÚSQUEDA Y CHIPS REMOVIBLES
+// 13. FILTROS Y CHIPS ACTIVOS
 // =====================================================================
 function filtrarEquipos(query) {
   const t = (query || '').trim().toLowerCase();
@@ -1826,7 +1671,7 @@ function renderizarChipsFiltros() {
 
   if (eqId) {
     const eq = equiposCache.find(e => String(e.id) === String(eqId));
-    chips.push({ key: 'equipo', label: `Club: ${eq ? eq.nombre : eqId}` });
+    chips.push({ key: 'equipo', label: `Equipo: ${eq ? eq.nombre : eqId}` });
   }
   if (fIni) chips.push({ key: 'inicio', label: `Desde: ${formatearFecha(fIni)}` });
   if (fFin) chips.push({ key: 'fin', label: `Hasta: ${formatearFecha(fFin)}` });
@@ -1838,11 +1683,11 @@ function renderizarChipsFiltros() {
   }
 
   wrap.classList.remove('hidden');
-  wrap.innerHTML = `<span class="small fw-semibold" style="color:var(--text-muted);">Filtros activos:</span>` +
+  wrap.innerHTML = `<span class="small fw-semibold" style="color:var(--text-muted);">Filtros aplicados:</span>` +
     chips.map(c => `
       <span class="filter-chip">
         ${escapeHtml(c.label)}
-        <button type="button" data-clear-filter="${c.key}" aria-label="Quitar filtro ${escapeHtml(c.label)}">
+        <button type="button" data-clear-filter="${c.key}" aria-label="Quitar ${escapeHtml(c.label)}">
           <i class="bi bi-x" aria-hidden="true"></i>
         </button>
       </span>
@@ -1859,29 +1704,23 @@ function renderizarChipsFiltros() {
 }
 
 // =====================================================================
-// 14. EXPORTACIONES (CSV REAL VÍA FETCH, EXCEL, PDF)
+// 14. EXPORTACIONES (CSV VÍA FETCH, EXCEL, PDF)
 // =====================================================================
 async function exportarPosicionesCSV() {
   if (tablaPosicionesCache.length === 0) { mostrarToast('No hay datos en la tabla para exportar.', 'warning'); return; }
-  const btn = document.getElementById('btnExportarPosicionesCSV');
-  setBotonCargando(btn, true, 'Exportando...');
   try {
     const res = await fetchConTimeout(API.estadisticas.exportarCsv());
-    if (!res.ok) throw await extraerErrorAmigable(res, 'exportar el CSV');
+    if (!res.ok) throw await extraerErrorAmigable(res, 'exportar el archivo CSV');
     const blob = await res.blob();
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = `posiciones_${new Date().toISOString().slice(0, 10)}.csv`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
     URL.revokeObjectURL(url);
     mostrarToast('Archivo CSV descargado.', 'success');
   } catch (err) {
     mostrarToast(err.message, 'error');
-  } finally {
-    setBotonCargando(btn, false, 'CSV');
   }
 }
 
@@ -1890,7 +1729,7 @@ function exportarPosicionesExcel() {
   let xml = `<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?>
 <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
  <Styles>
-  <Style ss:ID="Header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#0B3B2C" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center"/></Style>
+  <Style ss:ID="Header"><Font ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#0F4C3A" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center"/></Style>
   <Style ss:ID="Bold"><Font ss:Bold="1"/><Alignment ss:Horizontal="Center"/></Style>
   <Style ss:ID="Center"><Alignment ss:Horizontal="Center"/></Style>
   <Style ss:ID="Left"><Alignment ss:Horizontal="Left"/></Style>
@@ -1918,7 +1757,7 @@ function exportarPosicionesPDF() {
 
   const doc = new jsPDFClass({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   doc.setFontSize(16); doc.setTextColor(15, 23, 42);
-  doc.text('Liga Fútbol — Tabla Oficial de Posiciones', 14, 18);
+  doc.text('Liga 1 — Tabla Oficial de Posiciones', 14, 18);
   doc.setFontSize(9); doc.setTextColor(71, 85, 105);
   const ahora = new Date();
   doc.text(`Generado el ${ahora.toLocaleDateString('es-PE')} a las ${ahora.toLocaleTimeString('es-PE')}`, 14, 24);
@@ -1933,7 +1772,7 @@ function exportarPosicionesPDF() {
     ]),
     theme: 'grid',
     styles: { fontSize: 9, cellPadding: 3, halign: 'center', textColor: [15, 23, 42] },
-    headStyles: { fillColor: [11, 59, 44], textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
+    headStyles: { fillColor: [15, 76, 58], textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
     columnStyles: { 0: { fontStyle: 'bold' }, 1: { halign: 'left' }, 2: { halign: 'left' }, 10: { fontStyle: 'bold' } },
     alternateRowStyles: { fillColor: [248, 250, 252] }
   });
@@ -1942,7 +1781,7 @@ function exportarPosicionesPDF() {
 }
 
 // =====================================================================
-// 15. UTILIDADES (AVATARES, COLORES CONSISTENTES, PLURALES, TOASTS)
+// 15. UTILIDADES
 // =====================================================================
 function pluralizar(n, singular, plural) {
   return `${n} ${n === 1 ? singular : plural}`;

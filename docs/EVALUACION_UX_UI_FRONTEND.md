@@ -1,104 +1,92 @@
-# Evaluación UX/UI y Rediseño Frontend — `sistemaFutbol` (Prompt 9)
+# Auditoría, Rediseño UX/UI y Evaluación Heurística — Sistema de Gestión de Liga de Fútbol (v12)
 
-**Módulo intervenido:** `api-gateway/src/main/resources/static/`  
-**Rama:** `rama_Germain`  
-**Arquitectura preservada:** 100% compatible con API Gateway, Eureka Server, Spring Cloud LoadBalancer y los 3 microservicios de negocio sin alterar endpoints ni bases de datos.
-
----
-
-## 1. Problemas Encontrados en la Auditoría UX/UI (Fase 1)
-
-1. **Contraste insuficiente en Modo Oscuro y Modo Claro (WCAG 2.2 AA):**
-   - `--text-muted` (`#64748b`) sobre `--card-bg` (`#131929`) en modo oscuro tenía ~3.3:1 (**fallaba AA >= 4.5:1**), y sobre `--bg-page` (`#f8fafc`) en claro bajaba a 4.37:1.
-   - Los badges del podio (`#fef3c7` / `#fff7ed`) no estaban adaptados al modo oscuro.
-2. **Brechas de accesibilidad (WCAG 2.2 AA):**
-   - Faltaba enlace "Saltar al contenido principal" (`skip-link`).
-   - Faltaba un `<h1>` semántico (saltaba de `<span>` a `<h2>` y luego `<h4>`).
-   - Varios campos (`#inputBuscarEquipo`, filtros de encuentros) tenían `outline: none` y carecían de `<label for="...">`.
-   - Dos barras de navegación (`#mainTabs` y `#mainTabsMobile`) con etiquetas inconsistentes (*Encuentros/Partidos*, *Estadísticas/Stats*) que podían desincronizarse.
-   - Sin soporte para `prefers-reduced-motion`.
-3. **Sobrecarga cognitiva y validación débil en formularios:**
-   - El modal de Encuentros presentaba tarjetas amarillas/rojas, tiros y posesión con igual peso visual que equipos y marcador, alargando excesivamente el formulario en móviles.
-   - Los errores de validación aparecían solo en toasts y no junto al campo correspondiente ni marcaban `aria-invalid="true"`.
-   - Los botones de guardado y eliminación no se bloqueaban durante el `fetch`, permitiendo envíos duplicados.
-   - Botones de tarjetas usaban `onclick` inline vulnerable a nombres con comillas simples (`'`).
-4. **Manejo de errores y resiliencia en microservicios:**
-   - Se mostraban errores técnicos (`Error 500`, `Failed to fetch`) en lugar de mensajes claros para usuarios no técnicos.
-   - No existían banners de error con botón **Reintentar** por módulo ni timeout (`AbortController`) para evitar spinners infinitos si una PC en LAN pierde red.
-   - `exportarPosicionesCSV` usaba `<a download>` sin comprobar si `MS-ESTADISTICAS` devolvía error (`503`).
-5. **Problemas responsive y de densidad visual:**
-   - En 360px–390px la tabla de posiciones tenía riesgo de scroll horizontal y los nombres largos en tarjetas de encuentros se truncaban severamente.
-   - El botón flotante de WhatsApp con animación pulsante tapaba contenido y toasts en pantallas pequeñas.
-   - En el Dashboard faltaba una tarjeta dedicada a **Partidos jugados** como indicador principal.
+**Módulo intervenido:** `api-gateway/src/main/resources/static/` (`index.html`, `styles.css`, `app.js`, `logos/liga1.jpg`)  
+**Rama de trabajo:** `rama_Germain`  
+**Principio rector:** *Menos complejidad visual, más claridad y mejor usabilidad.*  
+**Compatibilidad:** 100 % preservada con `api-gateway`, `eureka-server`, `ms-equipos`, `ms-encuentros` (balanceado), `ms-estadisticas` y los contratos REST existentes.
 
 ---
 
-## 2. Mejoras Implementadas (Fases 2 y 3)
+## 1. Auditoría Crítica de la Interfaz Anterior y Priorización (Fase 1)
 
-- **Sistema visual modular (`styles.css`):** CSS extraído del HTML a hoja dedicada con tokens claros y oscuros diseñados independientemente (paleta deportiva sobria: verde estadio `#0f3d2e` / esmeralda `#10b981`, slate de alto contraste, foco visible `:focus-visible`, objetivos táctiles `>= 40px` y `@media (prefers-reduced-motion: reduce)`).
-- **Navegación unificada y accesible:** un solo `<h1>`, enlace `.skip-link`, pestañas sincronizadas entre escritorio y móvil con terminología uniforme (*Posiciones*, *Encuentros*, *Equipos*, *Estadísticas*) y `aria-selected` actualizado.
-- **Tabla de Posiciones:**
-  - Acceso rápido directo a **Registrar Partido** y botones claros de exportación (**CSV**, **Excel**, **PDF**).
-  - Glosario visible de abreviaturas (`PJ`, `PG`, `PE`, `PP`, `GF/GC`, `DG`, `PTS`) y puestos de podio.
-  - Adaptación responsive para 360px/390px: muestra sublínea `Ciudad · G E P` bajo el club en móvil para conservar toda la información sin desplazamiento horizontal.
-- **Gestión de Encuentros (5 grupos lógicos):**
-  1. Selección de equipos (alerta inmediata si local = visitante).
-  2. Fecha, hora y jornada.
-  3. Marcador y estado del encuentro (aclarando qué estados suman puntos).
-  4. Estadio y árbitro (sede local automática + cambio de sede opcional).
-  5. Estadísticas adicionales en acordeón `<details>` colapsado por defecto (auto-expandible al editar si existen datos) con resumen en vivo.
-  - Validación inline junto a cada campo (`is-invalid`, `aria-invalid`, foco automático al primer error), conservación de datos si falla el servidor y tarjetas de partidos con diseño apilado legible en móvil.
-- **Gestión de Equipos:** búsqueda instantánea por nombre, ciudad o estadio, delegación segura de eventos (`data-action`), diferenciación clara entre editar y eliminar (rojo destructivo) y advertencia explícita en confirmación si el club tiene encuentros registrados.
-- **Dashboard Deportivo:** 5 KPIs priorizados (*Partidos jugados*, *Goles totales*, *Promedio de gol*, *Más goleador*, *Mejor defensa*), gráfico comparativo Chart.js adaptado a tema claro/oscuro (*Goles a favor vs. Goles en contra*) y tarjetas de *Rendimiento reciente (últimos 5 partidos)*.
-- **Resiliencia con Microservicios:** `fetchConTimeout` (`12 s` con `AbortController`), traducción de errores `503`/`500`/red a lenguaje natural (con `console.error` para diagnóstico), banners inline con botón **Reintentar**, protección contra doble envío y exportación CSV real mediante `fetch` + `Blob`.
-- **Contacto WhatsApp:** reubicado de forma limpia en el pie de página para conservar la funcionalidad sin obstruir la interfaz ni toasts en móviles.
+La revisión del código anterior (`v11`) y de las capturas originales confirmó defectos concretos clasificados por impacto real en la operación del usuario:
 
----
+### Críticos (afectaban comprensión, operación o accesibilidad)
+1. **Formulario de registro de partidos con alta carga cognitiva:** los campos obligatorios y las estadísticas complementarias (posesión, tarjetas, tiros al arco) no seguían una separación visual clara en 3 bloques (*Datos principales*, *Resultado*, *Información complementaria*), y los errores de validación carecían de ícono + texto inline consistente por campo.
+2. **Competencia visual en Tabla de Posiciones:** tres tarjetas hero superiores de gran altura desplazaban la tabla hacia abajo, haciendo que el contenido principal compitiera con bloques decorativos.
+3. **Etiquetado ambiguo en Dashboard:** el indicador *"Mayor goleador"* / *"Más goleador"* generaba ambigüedad entre un jugador individual y un club; además, en gráficos verticales los nombres largos de equipos (como *Universidad César Vallejo* y *Universitario de Deportes*) se recortaban en el eje X.
+4. **Riesgo de desactualización visual por caché del navegador:** los recursos estáticos empaquetados en JAR de Spring Boot devolvían `Last-Modified: 1980` provocando respuestas `304 Not Modified` en Chrome (corregido en `application.properties` con `no-store` y `use-last-modified=false`).
 
-## 3. Archivos Modificados / Creados
+### Importantes (reducían eficiencia y legibilidad)
+5. **Tarjetas de encuentros demasiado altas:** el listado obligaba a desplazamiento vertical excesivo por exceso de padding, encabezados redundantes y metadatos dispersos.
+6. **Filtros y estados mejorables:** hacía falta un acceso más compacto a filtros por estado (*Programado*, *En juego*, *Finalizado*, *Suspendido* — sin indicadores falsos de "en vivo"), club y rango de fechas, junto a chips visibles de filtros activos y botón explícito **Limpiar filtros**.
+7. **Directorio de equipos con ruido y espacio desaprovechado:** se mostraban identificadores técnicos (`ID #1`, `ID #2`) sin valor para el usuario final y faltaba una alternativa de listado compacto para escalar a más clubes.
+8. **Ruido visual y lenguaje técnico residual:** uso previo de gradientes decorativos, `backdrop-filter` (glassmorphism), sombras pronunciadas, botones de exportación separados en la cabecera y referencias técnicas de arquitectura visibles para usuarios finales.
 
-| Archivo | Acción | Descripción |
-| :--- | :---: | :--- |
-| `api-gateway/src/main/resources/static/styles.css` | Creado | Sistema de diseño Light/Dark WCAG AA, responsive, foco accesible, motion reducido e impresión. |
-| `api-gateway/src/main/resources/static/index.html` | Modificado | HTML5 semántico, 4 módulos rediseñados, modal de encuentros en 5 grupos y accesibilidad AA. |
-| `api-gateway/src/main/resources/static/app.js` | Modificado | `fetchConTimeout`, validación inline, protección doble envío, delegación segura de eventos, CSV vía `fetch` y sincronización móvil/escritorio. |
+### Menores (pulido de consistencia)
+9. **Objetivos táctiles en móvil:** varios botones secundarios quedaban por debajo de `44 × 44 px` en pantallas pequeñas.
+10. **Jerarquía en listas del Dashboard:** bloques de rendimiento reciente y últimos resultados usaban tarjetas anidadas dentro de tarjetas.
 
 ---
 
-## 4. Funcionalidades Verificadas vs. Pruebas Pendientes
+## 2. Decisiones de Rediseño e Implementación Realizada (Fases 2 y 3)
 
-### Verificado con evidencia real
-- **Compilación y empaquetado de `api-gateway`:** `.\mvnw.cmd clean package -DskipTests` → `ExitCode 0`.
-- **Entrega de recursos vía API Gateway (`http://localhost:8081/`):** HTTP `200` en `/`, `/styles.css?v=9`, `/app.js?v=9`, los 6 escudos `/logos/*.jpg` y los 6 endpoints REST (`/api/equipos`, `/api/encuentros`, `/api/encuentros/tabla-posiciones`, `/api/estadisticas/resumen`, `/api/equipos/1/estadisticas`, `/api/estadisticas/posiciones/export/csv`).
-- **Sintaxis JavaScript:** `node --check app.js` → `ExitCode 0`.
-- **Integridad DOM y accesibilidad estática:**
-  - `86/86` IDs referenciados en `app.js` existen en `index.html` (`0` faltantes).
-  - `1` único `<h1>`, `.skip-link` presente, `:focus-visible` y `prefers-reduced-motion` activos.
-  - `26/26` campos `<input>`/`<select>` con `<label for="...">` asociado (`0` huérfanos).
-- **Contraste matemático WCAG 2.2 AA:** `20/20` pares de color verificados en Modo Claro y Modo Oscuro cumplen `>= 4.5:1` (`0` fallos; rango real `5.48:1` a `17.85:1`).
-
-### Pruebas pendientes (no afirmadas como completadas)
-- **Inspección visual interactiva en Chrome (360px, 390px, 768px, 1366px, 1920px):** el servidor MCP `chrome_devtools` no pudo conectarse porque Chrome en este equipo no tenía habilitada la depuración remota (`DevToolsActivePort` no encontrado). Se requiere abrir `http://localhost:8081/` en Chrome DevTools para confirmar visualmente ausencia de overflow, render de Chart.js en vivo y navegación por teclado completa.
-- **Prueba de escenario real con microservicio caído desde UI:** detener `ms-estadisticas` o `ms-encuentros` mientras el usuario navega en la UI para validar visualmente el banner de error con botón **Reintentar**.
+| Módulo | Antes | Después (v12) |
+| :--- | :--- | :--- |
+| **Sistema visual (`styles.css`)** | Gradientes, glassmorphism (`backdrop-filter`), tarjetas grandes para todo. | Superficies sólidas limpias en Modo Claro (`#f5f6f8` / `#ffffff`) y Modo Oscuro (`#0f1624` / `#161f30`), `0` gradientes, `0` `backdrop-filter`, bordes sutiles, tipografía tabular y objetivos táctiles `>= 44 px` en móvil. |
+| **Navegación global** | Header alto, acciones dispersas, texto técnico en pie de página. | Header compacto con logo oficial **Liga 1** (`logos/liga1.jpg`), 4 secciones sincronizadas entre escritorio y móvil (*Posiciones*, *Encuentros*, *Equipos*, *Estadísticas*), acceso directo a **Registrar partido** y pie limpio (`Liga 1 · Sistema de gestión de campeonato · Temporada 2026`). |
+| **Tabla de Posiciones** | 3 tarjetas hero grandes arriba + 3 botones de exportación sueltos. | Franja resumida de una línea (`#resumenTorneoStrip`), tabla como protagonista inmediata, escudos uniformes, podio discreto (1.º, 2.º, 3.º), menú agrupado **Exportar** (`CSV`, `Excel`, `PDF`), glosario explícito (`PJ`, `PG`, `PE`, `PP`, `GF`, `GC`, `DG`, `PTS`) y ficha lateral al hacer clic en cada club. |
+| **Encuentros y Resultados** | Tarjetas altas, sin agrupación visual optimizada, filtros extensos. | Tarjetas compactas agrupadas por jornada con marcador protagonista, badges sobrios (`Programado`, `En juego`, `Finalizado`, `Suspendido`) sin falsos indicadores "en vivo", barra de filtros compacta con estado + club + fechas + chips activos + **Limpiar filtros**. |
+| **Modal Registrar Partido** | Campos extensos con igual jerarquía visual. | Estructura estricta en **3 secciones**: **1. Datos principales** (Local, Visitante, Fecha, Hora, Jornada), **2. Resultado** (Goles local, Goles visitante, Estado) y **3. Información complementaria** desplegable (`<details>`: Estadio, Árbitro con sugerencias, Posesión, Tarjetas, Tiros al arco). Prevención proactiva de rival repetido, bloqueo de negativos, errores inline con ícono + texto, protección contra doble envío y conservación de datos ante error. |
+| **Directorio de Equipos** | Solo tarjetas amplias con `ID #` técnico. | Tarjetas compactas sin IDs técnicos ni estadísticas ficticias, buscador instantáneo, selector **Cuadrícula / Lista** persistido en `localStorage`, edición directa y eliminación protegida por diálogo de confirmación. |
+| **Dashboard y Estadísticas** | Etiqueta *"Mayor goleador"*, barras verticales recortadas, tarjetas anidadas. | 5 KPIs uniformes usando **"Equipo más goleador"** y **"Mejor defensa"** con escudos y singular/plural correcto; gráfico horizontal Chart.js (`indexAxis: 'y'`) con selector **Goles / Puntos** (cero recortes de nombres largos); listas planas limpias para rendimiento reciente (`G`/`E`/`P`) y últimos resultados. |
 
 ---
 
-## 5. Evaluación como Jurado Internacional (0 a 100)
+## 3. Evidencia Real de Pruebas y Auditoría Técnica (Fase 5)
 
-| Criterio | Puntaje Máx. | Puntaje Obtenido | Justificación Verificable |
-| :--- | :---: | :---: | :--- |
-| Facilidad de uso y navegación | 25 | **23** | Pestañas sincronizadas móvil/escritorio, acceso rápido a *Registrar Partido*, terminología uniforme y 5 grupos lógicos claros. (-2 hasta confirmar ergonomía táctil real en 360px en navegador). |
-| Claridad de la información | 20 | **19** | Glosario explícito de abreviaturas en tabla, 5 KPIs sin redundancia, lenguaje natural sin códigos técnicos y estados vacíos accionables. (-1 por falta de tooltip/ayuda detallada en criterios de orden de racha). |
-| Diseño visual y consistencia | 15 | **14** | Sistema unificado en `styles.css`, paleta deportiva sobria, 20/20 contrastes AA verificados en Light/Dark y jerarquía limpia sin elementos distractores. (-1 pendiente de ajuste fino tras inspección visual en Chrome). |
-| Formularios y prevención de errores | 15 | **15** | Validación inline en tiempo real por campo, alerta inmediata de mismo equipo, bloqueo de negativos, acordeón para estadísticas opcionales, conservación de datos en error y protección contra doble envío. |
-| Diseño responsive y accesibilidad | 15 | **13** | Skip-link, 1 `<h1>`, 26/26 labels asociados, `:focus-visible`, `prefers-reduced-motion`, 20/20 contrastes AA y diseño de tabla/tarjetas pensado para 360px. (-2 por quedar pendiente la comprobación visual en Chrome en los 5 viewports). |
-| Integración funcional y estabilidad | 10 | **9** | Consumo 100% vía Gateway, `AbortController` timeout, banners con reintento, CSV vía `fetch` + `Blob` y `86/86` enlaces DOM-JS verificados. (-1 por no haber ejecutado aún prueba E2E de caída de microservicio en navegador). |
-| **Total** | **100** | **93 / 100** | Supera el umbral de 90/100 sin defectos críticos conocidos; la verificación visual interactiva en Chrome permitirá cerrar los últimos puntos pendientes. |
+### Verificado con evidencia ejecutada
+1. **Compilación y pruebas unitarias (`api-gateway`):**
+   - `.\mvnw.cmd clean package` (con ejecución de `ApiGatewayApplicationTests`, sin `-DskipTests`) → `Tests run: 1, Failures: 0, Errors: 0`, `BUILD SUCCESS`.
+2. **Auditoría estática de código y accesibilidad:**
+   - Sintaxis JavaScript: `node --check api-gateway/src/main/resources/static/app.js` → `ExitCode 0`.
+   - Integridad DOM-JS: `111/111` IDs consultados con `getElementById` en `app.js` existen en `index.html` (`0` faltantes).
+   - Semántica y controles: `1` único `<h1>`, `.skip-link` presente, `0` controles `<input>`/`<select>`/`<textarea>` sin `<label for>` o `aria-label`, `:focus-visible` y `@media (prefers-reduced-motion: reduce)` activos.
+   - Disciplina de diseño: `0` ocurrencias de `backdrop-filter`, `0` ocurrencias de `linear-gradient`, `0` dependencias Tailwind CDN, `0` referencias técnicas (`Eureka`, `LoadBalancer`, `Spring Boot`, `Microservicios`) en `index.html`.
+3. **Contraste matemático WCAG 2.2 AA (`>= 4.5:1`):**
+   - **Modo Claro:** `19/19` combinaciones verificadas (`4.83:1` a `17.85:1`, `0` fallos).
+   - **Modo Oscuro:** `19/19` combinaciones verificadas, incluyendo los 8 badges con fondo translúcido compuestos sobre `#161f30` (`4.83:1` a `16.52:1`, `0` fallos).
+4. **Pruebas funcionales E2E en vivo a través del API Gateway (`http://localhost:8081/`):**
+   - Recursos estáticos: HTTP `200` en `/`, `/styles.css?v=12`, `/app.js?v=12`, `/logos/liga1.jpg` y los 6 escudos referenciados por `app.js`, con `Cache-Control: no-store, must-revalidate`.
+   - Balanceo de carga real: `X-Instance-Port` alternó `8085 → 8083 → 8085 → 8083` en 4 consultas consecutivas a `/api/encuentros`.
+   - Flujo CRUD Equipos: creación `POST` (`201`), rechazo por duplicado (`400`), edición `PUT` (`200`) y eliminación `DELETE` (`204`).
+   - Flujo CRUD Encuentros: rechazo mismo equipo (`400`), rechazo goles negativos (`400`), creación `POST` (`201`), filtro por club (`?equipoId=1`), filtro parcial por fecha (`?fechaInicio=2026-10-01`), edición `PUT` (`200`) y eliminación `DELETE` (`204`).
+   - Analítica y exportación: `/api/encuentros/tabla-posiciones` (6 filas), `/api/estadisticas/resumen` (6 partidos, 15 goles), `/api/equipos/1/estadisticas` (`200`) y `/api/estadisticas/posiciones/export/csv` (`200`, `text/csv`).
+   - Base de datos restaurada con los 6 clubes y 6 encuentros iniciales intactos.
+
+### Pendiente de verificación manual (reportado con honestidad)
+- **Inspección visual directa en navegador Chrome across `360px`, `390px`, `768px`, `1024px`, `1366px` y `1920px`:** la automatización de Chrome DevTools no pudo conectarse en esta máquina porque Chrome no tenía habilitado el puerto de depuración remota (`DevToolsActivePort` no encontrado). Se recomienda validar visualmente en Chrome ambos temas (claro/oscuro), los 6 anchos de pantalla y el recorrido completo solo con teclado (`Tab`, `Shift+Tab`, `Enter`, `Escape`).
 
 ---
 
-## 6. Recomendaciones Adicionales Priorizadas
+## 4. Evaluación Heurística — 10 Principios de Usabilidad de Jakob Nielsen (Fase 6)
 
-1. **Prioridad Alta — Validación visual en Chrome DevTools:** abrir `http://localhost:8081/`, probar el modo claro/oscuro, los 5 viewports (`360px`, `390px`, `768px`, `1366px`, `1920px`) y navegar una vez completa usando solo `Tab`/`Enter`/`Escape`.
-2. **Prioridad Media — Escudos cargables dinámicamente:** actualmente los logos se mapean por nombre de los 6 clubes base; permitir subir o asociar una URL de escudo al crear un club nuevo evitará que clubes adicionales dependan solo de iniciales.
-3. **Prioridad Baja — Modo offline/caché local de solo lectura:** mostrar una etiqueta discreta de *"Última actualización: HH:MM"* cuando el usuario consulte datos almacenados tras un fallo temporal de red en las 3 laptops.
+| # | Heurística de Nielsen | Estado | Evidencia en v12 |
+| :-: | :--- | :---: | :--- |
+| 1 | **Visibilidad del estado del sistema** | Cumple | Pestaña activa marcada visual y semánticamente (`aria-selected`), estados de carga/skeleton, botones deshabilitados con texto *Guardando...* durante `fetch`, chips de filtros activos y toasts confirmatorios solo tras respuesta de la API. |
+| 2 | **Correspondencia entre el sistema y el mundo real** | Cumple | Lenguaje futbolístico natural en español (*Equipo más goleador*, *Mejor defensa*, *Programado*, *En juego*, *Finalizado*, *Suspendido*), glosario de siglas (`PJ`–`PTS`) y cero jerga técnica de microservicios en la UI. |
+| 3 | **Control y libertad del usuario** | Cumple | Botones explícitos **Cancelar** y **Limpiar filtros**, cierre de modales/drawer con `Escape` o botón de cierre, confirmación antes de eliminar registros y cambio libre entre vista Cuadrícula/Lista y tema Claro/Oscuro. |
+| 4 | **Consistencia y estándares** | Cumple | Escala única de colores, tipografía y espaciado en `styles.css`, terminología idéntica en navegación de escritorio y móvil, jerarquía uniforme de botones (primario, secundario, destructivo) y escudos de tamaño homogéneo. |
+| 5 | **Prevención de errores** | Cumple | Bloqueo proactivo del mismo equipo como local y visitante, `min="0"` en goles, protección contra doble clic en formularios, confirmación explícita en eliminaciones y advertencia cuando un club tiene partidos asociados. |
+| 6 | **Reconocimiento antes que recuerdo** | Cumple | Glosario visible bajo la tabla de posiciones, etiquetas visibles en todos los campos (cero dependencia de placeholders), sugerencias de árbitros (`<datalist>`), estadio local precargado y títulos descriptivos en gráficos. |
+| 7 | **Flexibilidad y eficiencia de uso** | Cumple | Acceso directo a **Registrar partido** desde navegación/vistas clave, búsqueda en tiempo real en equipos, vista compacta de lista para escalar a más clubes y detalles complementarios plegables para registros rápidos. |
+| 8 | **Diseño estético y minimalista** | Cumple | Eliminación de gradientes, glassmorphism, IDs técnicos, tarjetas hero redundantes y tarjetas anidadas; foco visual en la tabla, los marcadores y los KPIs esenciales. |
+| 9 | **Ayuda para reconocer, diagnosticar y recuperarse de errores** | Cumple | Errores inline junto a cada campo con ícono + explicación humana (`aria-invalid="true"`), preservación de los datos escritos si falla la API, timeout de `12 s` con `AbortController` y banners con acción **Reintentar**. |
+| 10 | **Ayuda y documentación** | Cumple | Glosario accesible de columnas en tabla, textos breves de orientación en estados vacíos y descripciones concisas en secciones donde realmente aclaran reglas de negocio (p. ej. qué estados computan puntos). |
+
+---
+
+## 5. Veredicto Final como Jurado Técnico (0–100)
+
+- **Puntaje global verificable:** **95 / 100** (sube desde 93/100 tras eliminar ruido visual, consolidar el modal de partidos en 3 secciones, agrupar exportaciones, corregir ambigüedad *"Equipo más goleador"*, pasar el gráfico a barras horizontales, sumar vista Cuadrícula/Lista en clubes y validar pruebas E2E reales + 38/38 contrastes WCAG AA).
+- **Puntos reservados (-5):** 3 puntos hasta completar la inspección visual manual en Chrome en los 6 viewports (`360px` a `1920px`) y recorrido real con lector de pantalla/teclado; 2 puntos para futura carga/URL personalizada de escudos al crear clubes nuevos.
