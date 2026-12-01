@@ -26,7 +26,12 @@ flowchart LR
 > **Requisitos (1.ª vez):** MySQL (`3306`) con `ms-equipos\sql\script_equipos.sql` y `ms-encuentros\sql\script_encuentros.sql` cargados, y `.\mvnw.cmd clean package` ejecutado.  
 > Se usa `INSTANCE_IP=127.0.0.1` para que un cambio de Wi-Fi no afecte la comunicación interna.
 
-Abrir **6 terminales PowerShell** en la raíz del proyecto (reemplazar `<CLAVE_MYSQL>`):
+**Opción A — Script automático (abre las 6 ventanas etiquetadas y pide la clave MySQL):**
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\iniciar-sistema.ps1
+```
+
+**Opción B — Manual en 6 terminales PowerShell** en la raíz del proyecto (reemplazar `<CLAVE_MYSQL>`):
 
 | Orden | Servicio | Comando | Confirmación |
 | :---: | :--- | :--- | :--- |
